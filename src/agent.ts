@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { parse } from 'yaml';
+import { parse, YAMLParseError } from 'yaml';
 
 /** An app the agent may use, over MCP. */
 export interface Tool {
@@ -123,10 +123,12 @@ function read(folder: string, file: string): string {
 
 function yaml(source: string, at: string): unknown {
 	try {
-		return parse(source);
+		return parse(source, { logLevel: 'error' });
 	} catch (problem) {
-		// Only the first line: the others quote the file, which may hold a pasted key.
-		throw new AgentProblem(`${at}: ${(problem as Error).message.split('\n')[0]}`);
+		// The full message can quote the file, which may hold a pasted key.
+		const { code, linePos } = problem instanceof YAMLParseError ? problem : {};
+		const where = code ? ` (${code}, line ${linePos?.[0].line})` : '';
+		throw new AgentProblem(`${at} is not valid YAML${where}`);
 	}
 }
 
