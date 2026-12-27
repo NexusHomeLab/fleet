@@ -1,4 +1,9 @@
 import { AgentProblem, readAgent } from './agent.ts';
+import { runAgent, runnerFor } from './runner.ts';
+
+const usage = `Usage:
+  node src/cli.ts check <folder>          Checks an agent's folder
+  node src/cli.ts run <folder> "<task>"   Gives the agent a task and prints its answer`;
 
 /**
  * Replaces invisible characters that could move the cursor or reorder text from a folder, an app or a model.
@@ -7,11 +12,12 @@ import { AgentProblem, readAgent } from './agent.ts';
 const plain = (text: string) =>
 	text.replace(/(?![\n\t\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '\uFFFD');
 
-const [command, folder, ...rest] = process.argv.slice(2);
+const [command, folder, task, ...rest] = process.argv.slice(2);
 
 try {
-	if (command === 'check' && folder && !rest.length) {
+	if (command === 'check' && folder && task === undefined) {
 		const agent = readAgent(folder);
+		runnerFor(agent);
 		const lines = [
 			`OK. It runs with ${agent.runner} and ${agent.model}, up to ${agent.minutes} minutes`,
 			...Object.entries(agent.tools).flatMap(([id, { url, key, allow }]) => [
@@ -22,8 +28,16 @@ try {
 		];
 		if (agent.skills.length) lines.push(`  skills: ${agent.skills.join(', ')}`);
 		console.log(plain(lines.join('\n')));
+	} else if (command === 'run' && folder && task?.trim() && !rest.length) {
+		const { ok, text, refused, tokens } = await runAgent(readAgent(folder), task);
+		// Only the answer goes to standard output, so another program can use it.
+		if (ok) console.log(plain(text));
+		else console.error(plain(`Failed: ${text}`));
+		if (refused.length) console.error(plain(`Refused: ${refused.join(', ')}`));
+		console.error(`Tokens: ${tokens.read} read, ${tokens.written} written`);
+		process.exitCode = ok ? 0 : 1;
 	} else {
-		console.error("Usage: node src/cli.ts check <folder>   Checks an agent's folder");
+		console.error(usage);
 		process.exitCode = 2;
 	}
 } catch (problem) {
