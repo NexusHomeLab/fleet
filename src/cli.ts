@@ -5,8 +5,12 @@ const usage = `Usage:
   node src/cli.ts check <folder>          Checks an agent's folder
   node src/cli.ts run <folder> "<task>"   Gives the agent a task and prints its answer`;
 
-/** Text from a folder, an app or a model can't move the cursor or hide what's on the screen. */
-const plain = (text: string) => text.replace(/[^\P{Cc}\n\t]/gu, '\uFFFD');
+/**
+ * Replaces invisible characters that could move the cursor or reorder text from a folder, an app or a model.
+ * U+200D stays, because it joins emoji.
+ */
+const plain = (text: string) =>
+	text.replace(/(?![\n\t\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '\uFFFD');
 
 const [command, folder, task, ...rest] = process.argv.slice(2);
 

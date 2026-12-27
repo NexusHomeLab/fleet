@@ -21,7 +21,7 @@ Keep your agents outside this repo, in a private place of your own. Each one is 
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `runner`             | The program that runs it. See below                                                                                         |
 | `model`              | A model that the runner knows                                                                                               |
-| `limits.minutes`     | It's stopped after this long                                                                                                |
+| `limits.minutes`     | It's stopped after this long. At most 1440, which is a day                                                                  |
 | `tools.<name>.url`   | The address of an app's [MCP](https://modelcontextprotocol.io) server. With a key it needs `https`, except on this computer |
 | `tools.<name>.key`   | Optional: the name of the environment variable that holds the app's key, never the key                                      |
 | `tools.<name>.allow` | The app's tools that the agent may use. All others are refused                                                              |

@@ -49,6 +49,7 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['an encoded variable in the address', change('localhost', '%24HOME.localhost'), /url must be/],
 	['a password in the address', change('localhost', 'me:pass@localhost'), /user name or password/],
 	['a key over plain http', change('localhost', 'example.com'), /must use https/],
+	['a time limit of over a day', change('minutes: 1', 'minutes: 1441'), /limits.minutes/],
 	['no allowed tools', change('[read_it]', '[]'), /at least one tool/],
 	['a pattern of tools', change('[read_it]', "['*']"), /must list names/],
 	['a tool with extra rules', change('[read_it]', "['read_it,Bash']"), /must list names/],
@@ -92,6 +93,11 @@ test('refuses a link to another file', (t) => {
 	const skills = folderWith(t, { 'agent.yaml': settings, 'instructions.md': 'Hi' });
 	symlinkSync(join(folderWith(t, complete), 'skills'), join(skills, 'skills'));
 	assert.throws(() => readAgent(skills), check(/not a link/));
+});
+
+test('refuses a file named skills', (t) => {
+	const files = { 'agent.yaml': settings, 'instructions.md': 'Hi', skills: '' };
+	assert.throws(() => readAgent(folderWith(t, files)), check(/skills is not a folder/));
 });
 
 test('a key pasted into the file is refused, and not repeated', (t) => {
