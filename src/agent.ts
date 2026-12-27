@@ -57,7 +57,7 @@ function readTool(id: string, value: unknown): Tool {
 	const address = text(url, `${at}.url`);
 	const parsed = URL.parse(address);
 	// A runner could fill in a variable, and send it to that address.
-	if (!parsed || !/^https?:$/.test(parsed.protocol) || address.includes('$'))
+	if (!parsed || !/^https?:$/.test(parsed.protocol) || parsed.href.includes('$'))
 		throw new AgentProblem(`${at}.url must be an http or https address, without variables`);
 	// Not repeated either: it may hold a real password.
 	if (parsed.username || parsed.password)
