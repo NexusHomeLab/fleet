@@ -38,6 +38,7 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['an unknown limit', change('minutes: 1', 'minutes: 1, cost: 2'), /limits has cost/],
 	['an unknown tool setting', change('key:', 'token:'), /tools.my-app has token/],
 	['a setting written twice', { 'agent.yaml': `${settings}model: other` }, /unique/],
+	['a broken file, without quoting it', { 'agent.yaml': 'a: "pasted' }, /^agent.yaml: [^\n]+$/],
 	['no settings', { 'agent.yaml': '' }, /must have settings/],
 	['no model', change('model: some-model', ''), /model must be text/],
 	['a model with a line break', change('some-model', '"a\\nb"'), /model can only have/],
@@ -101,16 +102,11 @@ test('refuses a file named skills', (t) => {
 });
 
 test('a key pasted into the file is refused, and not repeated', (t) => {
-	for (const [key, message] of [
-		['pasted-secret', /must name/],
-		['"pasted-secret', /at line/]
-	] as const) {
-		const folder = folderWith(t, { ...complete, ...change('MY_APP_KEY', key) });
-		assert.throws(
-			() => readAgent(folder),
-			(problem: Error) => message.test(problem.message) && !problem.message.includes('pasted')
-		);
-	}
+	const folder = folderWith(t, { ...complete, ...change('MY_APP_KEY', 'pasted-secret') });
+	assert.throws(
+		() => readAgent(folder),
+		(problem: Error) => /must name/.test(problem.message) && !problem.message.includes('pasted')
+	);
 });
 
 const check = (message: RegExp) => (problem: unknown) => {
