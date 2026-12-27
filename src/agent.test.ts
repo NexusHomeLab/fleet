@@ -101,11 +101,16 @@ test('refuses a file named skills', (t) => {
 });
 
 test('a key pasted into the file is refused, and not repeated', (t) => {
-	const folder = folderWith(t, { ...complete, ...change('MY_APP_KEY', 'pasted-secret') });
-	assert.throws(
-		() => readAgent(folder),
-		(problem: Error) => /must name/.test(problem.message) && !problem.message.includes('pasted')
-	);
+	for (const [key, message] of [
+		['pasted-secret', /must name/],
+		['"pasted-secret', /at line/]
+	] as const) {
+		const folder = folderWith(t, { ...complete, ...change('MY_APP_KEY', key) });
+		assert.throws(
+			() => readAgent(folder),
+			(problem: Error) => message.test(problem.message) && !problem.message.includes('pasted')
+		);
+	}
 });
 
 const check = (message: RegExp) => (problem: unknown) => {

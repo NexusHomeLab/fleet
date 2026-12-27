@@ -125,7 +125,8 @@ function yaml(source: string, at: string): unknown {
 	try {
 		return parse(source);
 	} catch (problem) {
-		throw new AgentProblem(`${at}: ${(problem as Error).message}`);
+		// Only the first line: the others quote the file, which may hold a pasted key.
+		throw new AgentProblem(`${at}: ${(problem as Error).message.split('\n')[0]}`);
 	}
 }
 
