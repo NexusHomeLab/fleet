@@ -1,0 +1,15 @@
+node_modules
+.DS_Store
+.env
+.env.*
+
+# Agents are yours, not part of this repo. src/no-agents.test.ts checks this too.
+/agents
+agent.yaml
+agent.yml
+instructions.md
+SKILL.md
+
+# Planning files made by AI tools
+/plans
+/specs
