@@ -22,8 +22,8 @@ try {
 			`OK. It runs with ${agent.runner} and ${agent.model}, up to ${agent.minutes} minutes`,
 			...Object.entries(agent.tools).flatMap(([id, { url, key, allow }]) => [
 				`  ${id}: ${allow.join(', ')}`,
-				// What comes after the question mark may be private.
-				`    at ${url.replace(/\?.*/s, '?…')}, ${key ? `gets ${key}` : 'without a key'}`
+				// What comes after the path may be private.
+				`    at ${url.replace(/[?#].*/s, '…')}, ${key ? `gets ${key}` : 'without a key'}`
 			])
 		];
 		if (agent.skills.length) lines.push(`  skills: ${agent.skills.join(', ')}`);

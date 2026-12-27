@@ -78,7 +78,7 @@ function readTool(id: string, value: unknown): Tool {
 }
 
 function readSkills(folder: string): string[] {
-	if (!existsSync(join(folder, 'skills'))) return [];
+	if (!list(folder, 'the folder').includes('skills')) return [];
 	return list(join(folder, 'skills'), 'skills').map((skill) => {
 		const at = `skills/${skill}`;
 		onlyHas(join(folder, at), ['SKILL.md'], at);
