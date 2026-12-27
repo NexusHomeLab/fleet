@@ -3,7 +3,7 @@
 A platform for running AI agents that you describe in a folder. You decide how an agent behaves, which model it uses
 and what it can reach. `fleet` comes without agents and adds nothing to your instructions.
 
-It's at an early stage: it checks a folder, and can't run an agent yet.
+It's at an early stage: it checks a folder and runs an agent once, when you ask.
 
 ## Describe an agent
 
@@ -19,7 +19,7 @@ Keep your agents outside this repo, in a private place of your own. Each one is 
 
 | Setting              | Meaning                                                                                |
 | -------------------- | -------------------------------------------------------------------------------------- |
-| `runner`             | The program that runs it                                                               |
+| `runner`             | The program that runs it. See below                                                    |
 | `model`              | A model that the runner knows                                                          |
 | `limits.minutes`     | It's stopped after this long                                                           |
 | `tools.<name>.url`   | The address of an app's [MCP](https://modelcontextprotocol.io) server                  |
@@ -35,4 +35,27 @@ You need Node 26. Run `npm ci` once, then:
 
 ```bash
 node src/cli.ts check <folder>
+node src/cli.ts run <folder> "<task>"
 ```
+
+`run` prints the answer to standard output. What was refused, the tokens used and any problem go to standard error.
+
+## Runners
+
+| Runner        | Needs                                                              |
+| ------------- | ------------------------------------------------------------------ |
+| `claude-code` | [Claude Code](https://code.claude.com), logged in on this computer |
+
+A runner is one function: see `src/runner.ts`. Others can be added there for other programs and model providers.
+
+## What protects you, and what doesn't
+
+- An agent has no shell, files or web access. It reaches only the tools and skills you list, whatever its instructions say.
+- Commands and hooks inside a skill don't run.
+- An agent's keys stay out of arguments and files.
+- **There is no container yet.** `fleet` relies on the runner to enforce these limits.
+- **What the agent reads goes to the model's provider,** and `claude-code` also tells the model your account's email address.
+- Give each agent its own key with as few rights as possible, so a mistake here can't do more than the key allows.
+
+After changing a runner or updating its program, check the limits with the real one: ask an agent for a tool and a skill
+that it doesn't list. Both should be refused.
