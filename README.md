@@ -17,14 +17,14 @@ Keep your agents outside this repo, in a private place of your own. Each one is 
 
 `agent.yaml` has these settings:
 
-| Setting              | Meaning                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `runner`             | The program that runs it. See below                                                    |
-| `model`              | A model that the runner knows                                                          |
-| `limits.minutes`     | It's stopped after this long                                                           |
-| `tools.<name>.url`   | The address of an app's [MCP](https://modelcontextprotocol.io) server                  |
-| `tools.<name>.key`   | Optional: the name of the environment variable that holds the app's key, never the key |
-| `tools.<name>.allow` | The app's tools that the agent may use. All others are refused                         |
+| Setting              | Meaning                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `runner`             | The program that runs it. See below                                                                                         |
+| `model`              | A model that the runner knows                                                                                               |
+| `limits.minutes`     | It's stopped after this long                                                                                                |
+| `tools.<name>.url`   | The address of an app's [MCP](https://modelcontextprotocol.io) server. With a key it needs `https`, except on this computer |
+| `tools.<name>.key`   | Optional: the name of the environment variable that holds the app's key, never the key                                      |
+| `tools.<name>.allow` | The app's tools that the agent may use. All others are refused                                                              |
 
 Anything else in the folder or the file is an error, so a setting never looks active when it isn't. Files that start
 with a dot are skipped.

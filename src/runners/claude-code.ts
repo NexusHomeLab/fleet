@@ -118,7 +118,8 @@ async function run(
 	});
 	// It may stop before it has read the task.
 	child.stdin.on('error', () => {});
-	child.stdin.end(task);
+	// Claude Code would take a task that starts with a slash as one of its own commands.
+	child.stdin.end(task.startsWith('/') ? `Task: ${task}` : task);
 
 	let result: Result | undefined;
 	for await (const line of createInterface({ input: child.stdout })) {

@@ -80,6 +80,11 @@ test('without skills or tools, nothing is available', async (t) => {
 	assert.ok(!args.some((arg: string) => arg.startsWith('--plugin-dir')));
 });
 
+test('a task is never a command of Claude Code', async (t) => {
+	const { text } = await run(t, '/context');
+	assert.equal(JSON.parse(text).task, 'Task: /context');
+});
+
 test('reports refusals and tokens', async (t) => {
 	const { refused, tokens } = await run(t, 'hi');
 	assert.deepEqual(refused, ['mcp__my-app__write_it', 'Skill x']);
