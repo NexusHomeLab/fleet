@@ -67,7 +67,7 @@ function readTool(id: string, value: unknown): Tool {
 	for (const tool of allow)
 		// No patterns: every allowed tool is written out.
 		if (typeof tool !== 'string' || !/^[\w-]+$/.test(tool))
-			throw new AgentProblem(`${at}.allow must list names of tools, not ${JSON.stringify(tool)}`);
+			throw new AgentProblem(`${at}.allow must list names of tools, without patterns`);
 	if (key === undefined) return { url: parsed.href, allow };
 	if (typeof key !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(key))
 		// The value isn't repeated: it may be a real key.
@@ -79,7 +79,7 @@ function readTool(id: string, value: unknown): Tool {
 
 function readSkills(folder: string): string[] {
 	if (!existsSync(join(folder, 'skills'))) return [];
-	return visible(join(folder, 'skills')).map((skill) => {
+	return list(join(folder, 'skills'), 'skills').map((skill) => {
 		const at = `skills/${skill}`;
 		onlyHas(join(folder, at), ['SKILL.md'], at);
 		const [, top] = /^---\r?\n(.*?)\r?\n---\r?\n/s.exec(read(folder, `${at}/SKILL.md`)) ?? [];
@@ -95,17 +95,18 @@ function readSkills(folder: string): string[] {
 
 const skillFields = ['name', 'description', 'license', 'compatibility', 'metadata'];
 
-const visible = (folder: string) => readdirSync(folder).filter((file) => !file.startsWith('.'));
-
-/** Anything that would be ignored is an error, so nobody counts on it. */
-function onlyHas(folder: string, known: string[], at: string) {
-	let files;
+/** The files in a folder of the agent, without the hidden ones. */
+function list(folder: string, at: string): string[] {
 	try {
-		files = visible(folder);
+		return readdirSync(folder).filter((file) => !file.startsWith('.'));
 	} catch {
 		throw new AgentProblem(`${at} is not a folder`);
 	}
-	const other = files.find((file) => !known.includes(file));
+}
+
+/** Anything that would be ignored is an error, so nobody counts on it. */
+function onlyHas(folder: string, known: string[], at: string) {
+	const other = list(folder, at).find((file) => !known.includes(file));
 	if (other) throw new AgentProblem(`${at} has ${other}, but can only have ${known.join(', ')}`);
 }
 
