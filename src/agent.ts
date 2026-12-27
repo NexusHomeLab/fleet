@@ -41,8 +41,8 @@ export function readAgent(folder: string): Agent {
 	const tools = Object.entries(fields(sent.tools ?? {}, 'tools'));
 	return {
 		folder,
-		runner: text(sent.runner, 'runner'),
-		model: text(sent.model, 'model'),
+		runner: word(sent.runner, 'runner'),
+		model: word(sent.model, 'model'),
 		minutes,
 		tools: Object.fromEntries(tools.map(([id, tool]) => [id, readTool(id, tool)])),
 		skills: readSkills(folder)
@@ -135,6 +135,14 @@ function fields(value: unknown, at: string, known?: string[]): Record<string, un
 	if (other)
 		throw new AgentProblem(`${at} has ${other}, which fleet doesn't support. It has ${known}`);
 	return value as Record<string, unknown>;
+}
+
+/** Text without spaces or line breaks, so it can't look like something else when it's shown. */
+function word(value: unknown, at: string): string {
+	const sent = text(value, at);
+	if (!/^[\w.:/@[\]-]+$/.test(sent))
+		throw new AgentProblem(`${at} can only have letters, numbers and . : / @ [ ] _ -`);
+	return sent;
 }
 
 function text(value: unknown, at: string): string {

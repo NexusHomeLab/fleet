@@ -40,6 +40,7 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['a setting written twice', { 'agent.yaml': `${settings}model: other` }, /unique/],
 	['no settings', { 'agent.yaml': '' }, /must have settings/],
 	['no model', change('model: some-model', ''), /model must be text/],
+	['a model with a line break', change('some-model', '"a\\nb"'), /model can only have/],
 	['no time limit', change('minutes: 1', ''), /limits.minutes/],
 	['a time limit of zero', change('minutes: 1', 'minutes: 0'), /limits.minutes/],
 	['a time limit without end', change('minutes: 1', 'minutes: .inf'), /limits.minutes/],
