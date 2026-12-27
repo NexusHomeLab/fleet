@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
@@ -55,8 +55,9 @@ function readTool(id: string, value: unknown): Tool {
 		throw new AgentProblem(`${at}: use lower case letters, numbers and single hyphens`);
 	const { url, key, allow } = fields(value, at, ['url', 'key', 'allow']);
 	const address = text(url, `${at}.url`);
+	const parsed = URL.parse(address);
 	// A runner could fill in a variable, and send it to that address.
-	if (!/^https?:$/.test(URL.parse(address)?.protocol ?? '') || address.includes('$'))
+	if (!parsed || !/^https?:$/.test(parsed.protocol) || address.includes('$'))
 		throw new AgentProblem(`${at}.url must be an http or https address, without variables`);
 	if (!Array.isArray(allow) || !allow.length)
 		throw new AgentProblem(`${at}.allow must list at least one tool`);
@@ -68,6 +69,8 @@ function readTool(id: string, value: unknown): Tool {
 	if (typeof key !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(key))
 		// The value isn't repeated: it may be a real key.
 		throw new AgentProblem(`${at}.key must name an environment variable, such as MY_APP_KEY`);
+	if (parsed.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(parsed.hostname))
+		throw new AgentProblem(`${at}.url must use https, or the key could be read on the way`);
 	return { url: address, key, allow };
 }
 
@@ -78,13 +81,16 @@ function readSkills(folder: string): string[] {
 		onlyHas(join(folder, at), ['SKILL.md'], at);
 		const [, top] = /^---\r?\n(.*?)\r?\n---\r?\n/s.exec(read(folder, `${at}/SKILL.md`)) ?? [];
 		if (!top) throw new AgentProblem(`${at}/SKILL.md must start with a name and a description`);
-		const about = fields(yaml(top, `${at}/SKILL.md`), `${at}/SKILL.md`);
+		// Not allowed-tools or hooks: only agent.yaml decides what an agent may use.
+		const about = fields(yaml(top, `${at}/SKILL.md`), `${at}/SKILL.md`, skillFields);
 		if (!name.test(skill) || about.name !== skill)
 			throw new AgentProblem(`${at}: the folder and the skill need the same lower case name`);
 		text(about.description, `${at}/SKILL.md: description`);
 		return skill;
 	});
 }
+
+const skillFields = ['name', 'description', 'license', 'compatibility', 'metadata'];
 
 const visible = (folder: string) => readdirSync(folder).filter((file) => !file.startsWith('.'));
 
@@ -101,11 +107,14 @@ function onlyHas(folder: string, known: string[], at: string) {
 }
 
 function read(folder: string, file: string): string {
+	const path = join(folder, file);
 	try {
-		return readFileSync(join(folder, file), 'utf8');
+		// A link in a downloaded folder could point at a private file.
+		if (lstatSync(path).isFile()) return readFileSync(path, 'utf8');
 	} catch {
 		throw new AgentProblem(`${file} is missing or can't be read`);
 	}
+	throw new AgentProblem(`${file} must be a file, not a link or a folder`);
 }
 
 function yaml(source: string, at: string): unknown {

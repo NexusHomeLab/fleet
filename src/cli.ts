@@ -8,8 +8,10 @@ try {
 		console.log(
 			`OK. It runs with ${agent.runner} and ${agent.model}, up to ${agent.minutes} minutes`
 		);
-		for (const [id, { allow }] of Object.entries(agent.tools))
-			console.log(`  ${id}: ${allow.join(', ')}`);
+		for (const [id, { url, key, allow }] of Object.entries(agent.tools))
+			console.log(
+				`  ${id}: ${allow.join(', ')}\n    at ${url}, ${key ? `gets ${key}` : 'without a key'}`
+			);
 		if (agent.skills.length) console.log(`  skills: ${agent.skills.join(', ')}`);
 	} else {
 		console.error("Usage: node src/cli.ts check <folder>   Checks an agent's folder");

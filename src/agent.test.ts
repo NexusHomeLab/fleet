@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentProblem, readAgent } from './agent.ts';
 import { complete, folderWith, settings, skill } from './testing.ts';
@@ -43,6 +45,7 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['a time limit without end', change('minutes: 1', 'minutes: .inf'), /limits.minutes/],
 	['an address that is not on the web', change('http:', 'file:'), /url must be/],
 	['a variable in the address', change('/mcp', '/${HOME}'), /url must be/],
+	['a key over plain http', change('localhost', 'example.com'), /must use https/],
 	['no allowed tools', change('[read_it]', '[]'), /at least one tool/],
 	['a pattern of tools', change('[read_it]', "['*']"), /must list names/],
 	['a tool with extra rules', change('[read_it]', "['read_it,Bash']"), /must list names/],
@@ -52,6 +55,11 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['an extra file in a skill', { 'skills/do-it/run.sh': '' }, /skills\/do-it has run.sh/],
 	['a file where a skill should be', { 'skills/notes.md': '' }, /is not a folder/],
 	['a skill with another name', { 'skills/other/SKILL.md': skill }, /same lower case name/],
+	[
+		'a skill that allows itself tools',
+		{ 'skills/do-it/SKILL.md': skill.replace('name:', 'allowed-tools: Bash\nname:') },
+		/SKILL.md has allowed-tools/
+	],
 	['a skill without a start', { 'skills/do-it/SKILL.md': 'Do it.' }, /name and a description/],
 	[
 		'a skill without a description',
@@ -70,6 +78,13 @@ test('refuses a missing folder or file', (t) => {
 	assert.throws(() => readAgent('/no/such/folder'), check(/no folder/));
 	const folder = folderWith(t, { 'agent.yaml': settings });
 	assert.throws(() => readAgent(folder), check(/instructions.md is missing/));
+});
+
+test('refuses a link to another file', (t) => {
+	const folder = folderWith(t, { 'agent.yaml': settings, 'private.txt': 'secret' });
+	const agent = folderWith(t, { 'agent.yaml': settings });
+	symlinkSync(join(folder, 'private.txt'), join(agent, 'instructions.md'));
+	assert.throws(() => readAgent(agent), check(/not a link/));
 });
 
 test('a key pasted into the file is refused, and not repeated', (t) => {
