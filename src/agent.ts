@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
@@ -59,19 +59,22 @@ function readTool(id: string, value: unknown): Tool {
 	// A runner could fill in a variable, and send it to that address.
 	if (!parsed || !/^https?:$/.test(parsed.protocol) || address.includes('$'))
 		throw new AgentProblem(`${at}.url must be an http or https address, without variables`);
+	// Not repeated either: it may hold a real password.
+	if (parsed.username || parsed.password)
+		throw new AgentProblem(`${at}.url can't have a user name or password in it`);
 	if (!Array.isArray(allow) || !allow.length)
 		throw new AgentProblem(`${at}.allow must list at least one tool`);
 	for (const tool of allow)
 		// No patterns: every allowed tool is written out.
 		if (typeof tool !== 'string' || !/^[\w-]+$/.test(tool))
 			throw new AgentProblem(`${at}.allow must list names of tools, not ${JSON.stringify(tool)}`);
-	if (key === undefined) return { url: address, allow };
+	if (key === undefined) return { url: parsed.href, allow };
 	if (typeof key !== 'string' || !/^[A-Z][A-Z0-9_]*$/.test(key))
 		// The value isn't repeated: it may be a real key.
 		throw new AgentProblem(`${at}.key must name an environment variable, such as MY_APP_KEY`);
 	if (parsed.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(parsed.hostname))
 		throw new AgentProblem(`${at}.url must use https, or the key could be read on the way`);
-	return { url: address, key, allow };
+	return { url: parsed.href, key, allow };
 }
 
 function readSkills(folder: string): string[] {
@@ -110,11 +113,11 @@ function read(folder: string, file: string): string {
 	const path = join(folder, file);
 	try {
 		// A link in a downloaded folder could point at a private file.
-		if (lstatSync(path).isFile()) return readFileSync(path, 'utf8');
+		if (realpathSync(path) === join(realpathSync(folder), file)) return readFileSync(path, 'utf8');
 	} catch {
 		throw new AgentProblem(`${file} is missing or can't be read`);
 	}
-	throw new AgentProblem(`${file} must be a file, not a link or a folder`);
+	throw new AgentProblem(`${file} must be in the folder itself, not a link`);
 }
 
 function yaml(source: string, at: string): unknown {
