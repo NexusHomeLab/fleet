@@ -143,6 +143,13 @@ test('lets in one person from other devices', async (t) => {
 	assert.equal((await local.call('GET', '/api/home', undefined, pretending)).status, 403);
 });
 
+test('in a container, listens on the address that Docker can reach', async (t) => {
+	const { chats } = await setUp(t);
+	const server = await serve(chats, 0, undefined, '0.0.0.0');
+	t.after(() => server.close());
+	assert.equal((server.address() as AddressInfo).address, '0.0.0.0');
+});
+
 test('serves the page and nothing else', async (t) => {
 	const { host } = await setUp(t);
 	const page = await (await fetch(`http://${host}/`)).text();

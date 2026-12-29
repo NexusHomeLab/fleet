@@ -15,6 +15,7 @@ function run(
 	useStandIn(t);
 	process.env.ANTHROPIC_API_KEY = 'must not be passed on';
 	process.env.MY_APP_KEY = 'the-secret';
+	process.env.CLAUDE_CODE_OAUTH_TOKEN = 'the-login';
 	return runAgent(readAgent(folderWith(t, files)), task, options);
 }
 
@@ -43,6 +44,7 @@ test('starts Claude Code with only what the agent may use', async (t) => {
 	assert.ok(args.join().includes('Bearer ${FLEET_KEY_MY_APP}'));
 	assert.equal(env.FLEET_KEY_MY_APP, 'the-secret');
 	assert.deepEqual([env.ANTHROPIC_API_KEY, env.MY_APP_KEY], [undefined, undefined]);
+	assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, 'the-login');
 });
 
 test('without skills or tools, nothing is available', async (t) => {
