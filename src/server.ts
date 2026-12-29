@@ -53,7 +53,12 @@ const headers = {
 	'Cache-Control': 'no-store'
 };
 
-export async function serve(chats: Chats, port: number, remote?: Remote): Promise<Server> {
+export async function serve(
+	chats: Chats,
+	port: number,
+	remote?: Remote,
+	host = '127.0.0.1'
+): Promise<Server> {
 	const server = createServer(async (request, response) => {
 		for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
 		try {
@@ -72,7 +77,7 @@ export async function serve(chats: Chats, port: number, remote?: Remote): Promis
 			const used = problem.code === 'EADDRINUSE';
 			failed(used ? new AgentProblem(`Port ${port} is in use. Is fleet already open?`) : problem);
 		});
-		server.listen(port, '127.0.0.1', ready);
+		server.listen(port, host, ready);
 	});
 	return server;
 }

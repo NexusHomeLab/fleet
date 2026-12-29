@@ -141,10 +141,10 @@ function copySkills(agent: Agent, work: string) {
 		);
 }
 
-/** Only what Claude Code needs. An API key would be billed instead of the login. */
+/** Only what Claude Code needs. An API key would be billed instead of the login. The token is a login too. */
 function environment(keys: Record<string, string>): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = {};
-	for (const name of ['PATH', 'HOME', 'USER', 'LANG', 'TMPDIR'])
+	for (const name of ['PATH', 'HOME', 'USER', 'LANG', 'TMPDIR', 'CLAUDE_CODE_OAUTH_TOKEN'])
 		if (process.env[name]) env[name] = process.env[name];
 	for (const [id, key] of Object.entries(keys)) env[variable(id)] = key;
 	return env;

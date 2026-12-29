@@ -49,12 +49,13 @@ An agent sends everything again for each step, so most of the tokens it reads us
 computer can reach it too, without a login, but other devices and websites can't. To use it on your phone and laptop, see
 [Run fleet on a Mac mini](docs/mac-mini.md). You can set:
 
-| Variable     | Meaning                                                                     |
-| ------------ | --------------------------------------------------------------------------- |
-| `FLEET_DATA` | Where conversations are kept, only for you. Usually `~/.local/share/fleet`  |
-| `FLEET_PORT` | Usually 4100                                                                |
-| `FLEET_URL`  | The address for your other devices, through Tailscale                       |
-| `FLEET_USER` | The only Tailscale login that may use that address. Needed with `FLEET_URL` |
+| Variable     | Meaning                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `FLEET_DATA` | Where conversations are kept, only for you. Usually `~/.local/share/fleet`                     |
+| `FLEET_PORT` | Usually 4100                                                                                   |
+| `FLEET_HOST` | Only for a container: `0.0.0.0`, so Docker can reach it. Anywhere else it would skip the login |
+| `FLEET_URL`  | The address for your other devices, through Tailscale                                          |
+| `FLEET_USER` | The only Tailscale login that may use that address. Needed with `FLEET_URL`                    |
 
 A change to an agent applies from the next message. The runner's program keeps a copy of each conversation, and deleting
 one deletes both. Claude Code clears its copy after 30 days without use. Then you can still read the conversation, but
@@ -62,9 +63,9 @@ not go on with it.
 
 ## Runners
 
-| Runner        | Needs                                                              |
-| ------------- | ------------------------------------------------------------------ |
-| `claude-code` | [Claude Code](https://code.claude.com), logged in on this computer |
+| Runner        | Needs                                                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude-code` | [Claude Code](https://code.claude.com), logged in on this computer or with a token from `claude setup-token` in `CLAUDE_CODE_OAUTH_TOKEN` |
 
 A runner is two functions, to run an agent and to forget a conversation: see `src/runner.ts`. Others can be added there for other programs and model providers.
 

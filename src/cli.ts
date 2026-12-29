@@ -67,7 +67,7 @@ try {
 		if (!Number.isInteger(port) || port < 1 || port > 65535)
 			throw new AgentProblem('FLEET_PORT must be a number from 1 to 65535');
 		const remote = otherDevices(process.env);
-		const server = await serve(chats, port, remote);
+		const server = await serve(chats, port, remote, process.env.FLEET_HOST || undefined);
 		console.log(`Open http://localhost:${port}. Press Ctrl+C to stop`);
 		if (remote) console.log(`On the other devices of ${remote.user}: ${remote.origin}`);
 		for (const signal of ['SIGINT', 'SIGTERM'] as const)
