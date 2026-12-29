@@ -29,9 +29,12 @@ echo 'Be brief.' >"$setup/agents/helper/instructions.md"
 printf 'runner: claude-code\nmodel: haiku\nlimits: { minutes: 1 }\n' >"$setup/agents/helper/agent.yaml"
 printf 'FLEET_URL=https://server.example:8443\nFLEET_USER=me@example.com\n' >"$setup/.env"
 
-docker build --tag ghcr.io/nexushomelab/fleet:latest .
+# compose.yaml builds on this one. The label shows that it wasn't a published one instead.
+docker build --tag ghcr.io/nexushomelab/fleet:latest --label "fleet.check=$setup" .
 compose up --detach --build --wait
 echo 'ok: it starts and is healthy'
+expect 'it is the image that was just built' "$setup" \
+	"$(docker inspect --format '{{index .Config.Labels "fleet.check"}}' "$(compose ps --quiet fleet)")"
 
 expect 'it finds the agent' helper "$(curl --silent $home | jq --raw-output '.agents[] | select(.problem == null).name')"
 expect 'the right login gets in' 200 "$(status "${device[@]}" --header 'Tailscale-User-Login: me@example.com' $home)"
