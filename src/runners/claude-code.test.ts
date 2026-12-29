@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { readAgent } from '../agent.ts';
-import { runAgent } from '../runner.ts';
+import { type Progress, runAgent, runnerFor } from '../runner.ts';
 import { complete, folderWith, settings, useStandIn } from '../testing.ts';
 
-function run(t: TestContext, task: string, files: Record<string, string> = complete) {
+function run(
+	t: TestContext,
+	task: string,
+	files: Record<string, string> = complete,
+	options: Parameters<typeof runAgent>[2] = {}
+) {
 	useStandIn(t);
 	process.env.ANTHROPIC_API_KEY = 'must not be passed on';
 	process.env.MY_APP_KEY = 'the-secret';
-	return runAgent(readAgent(folderWith(t, files)), task);
+	return runAgent(readAgent(folderWith(t, files)), task, options);
 }
 
 test('starts Claude Code with only what the agent may use', async (t) => {
@@ -55,7 +61,10 @@ test('a task is never a command of Claude Code', async (t) => {
 
 test('reports refusals and tokens', async (t) => {
 	const { refused, tokens } = await run(t, 'hi');
-	assert.deepEqual(refused, ['mcp__my-app__write_it', 'Skill x']);
+	assert.deepEqual(refused, [
+		{ app: 'my-app', name: 'write_it' },
+		{ app: 'skill', name: 'x' }
+	]);
 	assert.deepEqual(tokens, { read: 111, cached: 10, written: 5 });
 });
 
@@ -82,10 +91,90 @@ test('stops at the time limit', { timeout: 20_000 }, async (t) => {
 	assert.match(text, /longer than 0.01 minutes/);
 });
 
+test('continues a conversation in its own folder, with the agent as it is now', async (t) => {
+	const folder = folderWith(t, { 'skills/skills/old/SKILL.md': '' });
+	const conversation = { folder, onProgress: () => {} };
+	const first = await run(t, 'hi', complete, { conversation });
+	assert.equal(first.session, 'session-1');
+	const { args, files } = JSON.parse(first.text);
+	assert.ok(args.some((arg: string) => /^--session-id=[0-9a-f-]{36}$/.test(arg)));
+	assert.ok(!args.includes('--no-session-persistence'));
+	assert.deepEqual(files, ['skills']);
+	assert.equal(existsSync(join(folder, 'skills/skills/old')), false);
+
+	const next = await run(t, 'hi', complete, { conversation: { ...conversation, session: 'a' } });
+	const { args: later } = JSON.parse(next.text);
+	assert.ok(later.includes('--resume=a') && later.includes('--system-prompt-snapshot=off'));
+	assert.ok(existsSync(folder));
+});
+
+test('reports what the agent does, and can be stopped and continued', async (t) => {
+	const stop = new AbortController();
+	const seen: Progress[] = [];
+	const conversation = {
+		folder: folderWith(t, {}),
+		onProgress: (progress: Progress) => {
+			if (seen.push(progress) === 7) stop.abort();
+		}
+	};
+	const result = await run(t, 'work', complete, { conversation, stop: stop.signal });
+	assert.deepEqual([result.ok, result.text, result.session], [false, 'Stopped', 'session-1']);
+	assert.deepEqual(seen, [
+		{ type: 'text', text: 'Let me ' },
+		{ type: 'action', id: '1', app: 'my-app', name: 'read_it' },
+		{ type: 'end', id: '1', state: 'done' },
+		{ type: 'action', id: '2', app: 'my-app', name: 'write_it' },
+		{ type: 'end', id: '2', state: 'failed' },
+		{ type: 'action', id: '3', app: 'skill', name: 'do-it' },
+		{ type: 'end', id: '3', state: 'failed' }
+	]);
+
+	seen.length = 0;
+	await run(t, 'hi', complete, {
+		conversation: { ...conversation, onProgress: (p) => seen.push(p) }
+	});
+	// The other refusal has no id, so it's only in the result.
+	assert.deepEqual(seen.slice(7), [{ type: 'end', id: '2', state: 'refused' }]);
+});
+
+test('ends Claude Code when it ignores a stop, or when nobody can follow it', async (t) => {
+	const conversation = { folder: folderWith(t, {}), onProgress: () => {} };
+	const stop = new AbortController();
+	setTimeout(() => stop.abort(), 500);
+	const hanging = await run(t, 'hang', complete, { conversation, stop: stop.signal });
+	assert.equal(hanging.text, 'Stopped');
+	const onProgress = () => {
+		throw new Error('Broken');
+	};
+	const { ok, text } = await run(t, 'work', complete, {
+		conversation: { ...conversation, onProgress }
+	});
+	assert.deepEqual([ok, text], [false, 'Error: Broken']);
+});
+
+test('says when Claude Code has cleared the conversation', async (t) => {
+	const conversation = { folder: folderWith(t, {}), session: 'a', onProgress: () => {} };
+	const { ok, text } = await run(t, 'expired', complete, { conversation });
+	assert.equal(ok, false);
+	assert.match(text, /no longer has this conversation/);
+});
+
+test('forgets a conversation, and says when it could not', async (t) => {
+	const folder = folderWith(t, {});
+	await run(t, 'hi');
+	const { forget } = runnerFor({ runner: 'claude-code' });
+	await forget(folder);
+	assert.ok(existsSync(join(folder, 'purged')));
+	await forget(folder);
+	await forget('/no/such/folder');
+	const locked = folderWith(t, { locked: '' });
+	await assert.rejects(forget(locked), /kept its copy: It is locked/);
+});
+
 test('needs a known runner and every key', async (t) => {
 	const other = { ...complete, 'agent.yaml': settings.replace('claude-code', 'constructor') };
 	const agent = readAgent(folderWith(t, other));
-	assert.throws(() => runAgent(agent, 'hi', {}), /runner must be one of: claude-code/);
+	assert.throws(() => runAgent(agent, 'hi', {}, {}), /runner must be one of: claude-code/);
 	const keyless = readAgent(folderWith(t, complete));
-	assert.throws(() => runAgent(keyless, 'hi', {}), /set MY_APP_KEY/);
+	assert.throws(() => runAgent(keyless, 'hi', {}, {}), /set MY_APP_KEY/);
 });

@@ -1,10 +1,19 @@
-import { spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Agent } from '../agent.ts';
-import type { Result, Runner } from '../runner.ts';
+import type { Action, Conversation, Progress, Result, Runner } from '../runner.ts';
 
 /*
  * Runs an agent with Claude Code, using the login on this computer.
@@ -15,27 +24,64 @@ import type { Result, Runner } from '../runner.ts';
 interface Message {
 	type: string;
 	subtype?: string;
+	session_id?: string;
 	tools?: string[];
 	mcp_servers?: { name: string; status: string }[];
 	is_error?: boolean;
 	result?: string;
-	permission_denials?: { tool_name: string; tool_input?: { skill?: string } }[];
+	permission_denials?: { tool_name: string; tool_use_id?: string; tool_input?: ToolInput }[];
+	/** A piece of the answer, while it's being written. */
+	event?: { delta?: { type: string; text?: string } };
+	message?: { content?: string | Block[] };
 	usage?: Record<string, number>;
 }
 
-export const claudeCode: Runner = async (agent, task, { keys, signal }) => {
-	const work = mkdtempSync(join(tmpdir(), 'fleet-'));
-	try {
-		if (agent.skills.length) copySkills(agent, work);
-		return await run(agent, task, { work, keys, signal });
-	} finally {
-		rmSync(work, { recursive: true, force: true });
-	}
+interface Block {
+	type: string;
+	id?: string;
+	name?: string;
+	input?: ToolInput;
+	tool_use_id?: string;
+	is_error?: boolean;
+}
+
+interface ToolInput {
+	skill?: string;
+}
+
+export const claudeCode: Runner = {
+	async run(agent, task, { conversation, ...options }) {
+		// Claude Code keeps conversations by folder, so one that goes on needs a folder that stays.
+		const work = conversation?.folder ?? mkdtempSync(join(tmpdir(), 'fleet-'));
+		try {
+			// Again for every turn: a skill may have been changed or turned off.
+			rmSync(join(work, 'skills'), { recursive: true, force: true });
+			if (agent.skills.length) copySkills(agent, work);
+			return await run(agent, task, { ...options, work, conversation });
+		} finally {
+			if (!conversation) rmSync(work, { recursive: true, force: true });
+		}
+	},
+
+	forget: (folder) =>
+		new Promise((done, failed) => {
+			const args = ['purge', existsSync(folder) ? realpathSync(folder) : folder, '--yes'];
+			execFile(
+				'claude',
+				args,
+				{ env: environment({}), timeout: 30_000 },
+				(error, output, errors) => {
+					// It fails when there is nothing to delete.
+					if (!error || /No Claude Code project data/.test(output + errors)) done();
+					else failed(new Error(`Claude Code kept its copy: ${(errors || error.message).trim()}`));
+				}
+			);
+		})
 };
 
 const variable = (tool: string) => `FLEET_KEY_${tool.toUpperCase().replaceAll('-', '_')}`;
 
-function argumentsFor(agent: Agent, work: string): string[] {
+function argumentsFor(agent: Agent, work: string, conversation?: Conversation): string[] {
 	const servers = Object.entries(agent.tools).map(([id, { url, key }]) => {
 		// Claude Code fills in the variable, so the key isn't in the arguments.
 		const headers = key ? { Authorization: `Bearer \${${variable(id)}}` } : {};
@@ -49,7 +95,7 @@ function argumentsFor(agent: Agent, work: string): string[] {
 		'--print',
 		'--verbose',
 		'--output-format=stream-json',
-		'--no-session-persistence',
+		...(conversation ? keeping(conversation) : ['--no-session-persistence']),
 		`--model=${agent.model}`,
 		`--system-prompt-file=${resolve(agent.folder, 'instructions.md')}`,
 		// Nothing from this computer's own settings and connected apps.
@@ -73,6 +119,13 @@ function argumentsFor(agent: Agent, work: string): string[] {
 		...(agent.skills.length ? [`--plugin-dir=${join(work, 'skills')}`] : [])
 	];
 }
+
+const keeping = ({ session }: Conversation) => [
+	session ? `--resume=${session}` : `--session-id=${randomUUID()}`,
+	// Otherwise the instructions from the first turn would stay.
+	'--system-prompt-snapshot=off',
+	'--include-partial-messages'
+];
 
 const toolName = (id: string, tool: string) => `mcp__${id}__${tool}`;
 
@@ -100,22 +153,45 @@ function environment(keys: Record<string, string>): NodeJS.ProcessEnv {
 async function run(
 	agent: Agent,
 	task: string,
-	{ work, keys, signal }: { work: string; keys: Record<string, string>; signal: AbortSignal }
+	{
+		work,
+		keys,
+		signal,
+		conversation
+	}: {
+		work: string;
+		keys: Record<string, string>;
+		signal: AbortSignal;
+		conversation?: Conversation;
+	}
 ): Promise<Result> {
-	const child = spawn('claude', argumentsFor(agent, work), {
+	// Once Claude Code has started, it has the conversation, also if it's stopped later.
+	let session = conversation?.session;
+	const child = spawn('claude', argumentsFor(agent, work, conversation), {
 		cwd: work,
 		env: environment(keys),
 		signal,
-		killSignal: 'SIGKILL'
+		// Then it saves the part of the answer it has. Otherwise the agent wouldn't know what the person read.
+		killSignal: 'SIGINT'
 	});
+	let killing: NodeJS.Timeout | undefined;
+	const insist = () => {
+		killing = setTimeout(() => child.kill('SIGKILL'), 3000);
+	};
+	signal.addEventListener('abort', insist, { once: true });
 	const failed = (text: string): Result => ({
 		...{ ok: false, text, refused: [] },
-		tokens: { read: 0, cached: 0, written: 0 }
+		tokens: { read: 0, cached: 0, written: 0 },
+		session
 	});
 	let problem: string | undefined;
 	let errors = '';
 	child.on('error', (error: NodeJS.ErrnoException) => {
-		if (signal.aborted) problem = `Stopped: it took longer than ${agent.minutes} minutes`;
+		if (signal.aborted)
+			problem =
+				signal.reason?.name === 'TimeoutError'
+					? `Stopped: it took longer than ${agent.minutes} minutes`
+					: 'Stopped';
 		else if (error.code === 'ENOENT') problem = 'Claude Code (claude) is not installed';
 		else problem = error.message;
 	});
@@ -135,11 +211,24 @@ async function run(
 			problem ??= missing(agent, message);
 			// Without its tools, the agent would answer anyway.
 			if (problem) child.kill('SIGKILL');
+			else if (conversation) session = message.session_id ?? session;
 		}
-		if (message?.type === 'result') result = resultOf(message);
+		if (message && conversation)
+			try {
+				for (const progress of progressOf(message)) conversation.onProgress(progress);
+			} catch (error) {
+				// Nobody would see what it does from here on.
+				problem ??= String(error);
+				child.kill('SIGKILL');
+			}
+		if (message?.type === 'result') result = { ...resultOf(message), session };
 	}
 	await closed;
+	signal.removeEventListener('abort', insist);
+	clearTimeout(killing);
 	if (problem) return failed(problem);
+	if (!result && /No conversation found/i.test(errors))
+		return failed('Claude Code no longer has this conversation. Start a new one');
 	return result ?? failed(`Claude Code stopped without an answer. ${errors}`.trim());
 }
 
@@ -162,15 +251,37 @@ function missing(agent: Agent, { mcp_servers = [], tools = [] }: Message): strin
 	}
 }
 
+function progressOf({ type, event, message, permission_denials = [] }: Message): Progress[] {
+	const { delta } = event ?? {};
+	if (delta?.type === 'text_delta' && delta.text) return [{ type: 'text', text: delta.text }];
+	if (type === 'result')
+		return permission_denials.flatMap(({ tool_use_id: id }): Progress[] =>
+			id ? [{ type: 'end', id, state: 'refused' }] : []
+		);
+	const blocks = Array.isArray(message?.content) ? message.content : [];
+	return blocks.flatMap((block): Progress[] => {
+		if (block.type === 'tool_use' && block.id && block.name)
+			return [{ type: 'action', id: block.id, ...actionOf(block.name, block.input) }];
+		if (block.type === 'tool_result' && block.tool_use_id)
+			return [{ type: 'end', id: block.tool_use_id, state: block.is_error ? 'failed' : 'done' }];
+		return [];
+	});
+}
+
+/** The reverse of `toolName`, and the skill's name without the plugin's. */
+function actionOf(name: string, input?: ToolInput): Action {
+	if (name === 'Skill') return { app: 'skill', name: `${input?.skill}`.replace(/^agent:/, '') };
+	const [, app, tool] = /^mcp__([a-z0-9-]+)__(.+)$/.exec(name) ?? [];
+	return app ? { app, name: tool } : { app: 'claude-code', name };
+}
+
 function resultOf({ is_error, result, permission_denials = [], usage = {} }: Message): Result {
 	const count = (name: string) => usage[name] ?? 0;
 	return {
 		// `subtype` says "success" even when the model couldn't be reached.
 		ok: is_error === false,
 		text: result ?? 'Claude Code stopped without an answer',
-		refused: permission_denials.map(({ tool_name, tool_input }) =>
-			tool_name === 'Skill' ? `Skill ${tool_input?.skill}` : tool_name
-		),
+		refused: permission_denials.map(({ tool_name, tool_input }) => actionOf(tool_name, tool_input)),
 		tokens: {
 			read:
 				count('input_tokens') +
