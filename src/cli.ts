@@ -20,8 +20,9 @@ const plain = (text: string) =>
 function otherDevices({ FLEET_URL: url, FLEET_USER: user }: NodeJS.ProcessEnv): Remote | undefined {
 	if (!url && !user) return;
 	if (!url || !user) throw new AgentProblem('Set both FLEET_URL and FLEET_USER, or neither');
-	const { protocol, origin } = URL.parse(url) ?? {};
-	if (protocol !== 'https:' || !origin || ![origin, `${origin}/`].includes(url.toLowerCase()))
+	const { protocol, origin, href } = URL.parse(url) ?? {};
+	// Nothing after the address: it would be ignored.
+	if (protocol !== 'https:' || !origin || href !== `${origin}/`)
 		throw new AgentProblem('FLEET_URL must look like https://my-server.example.ts.net');
 	return { origin, user: user.toLowerCase() };
 }
