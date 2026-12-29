@@ -59,19 +59,18 @@ export class Chats {
 		// Only for this person: conversations are private.
 		mkdirSync(data, { recursive: true, mode: 0o700 });
 		for (const id of readdirSync(data).filter((name) => /^[0-9a-f-]{36}$/.test(name))) {
-			let chat: Chat;
 			try {
-				chat = JSON.parse(readFileSync(join(data, id, 'chat.json'), 'utf8'));
-			} catch {
+				const file = readFileSync(join(data, id, 'chat.json'), 'utf8');
+				const chat: Chat = { ...JSON.parse(file), id };
+				const last = chat.messages.at(-1);
+				this.#chats.set(id, chat);
+				if (last?.from !== 'agent' || last.state !== 'working') continue;
+				end(last, 'stopped', 'Stopped, because fleet was closed');
+				this.#save(chat);
+			} catch (problem) {
 				// The others still work.
-				console.error(`Skipped a conversation that can't be read: ${join(data, id)}`);
-				continue;
+				console.error(`Can't read or save the conversation in ${join(data, id)}: ${problem}`);
 			}
-			this.#chats.set(id, chat);
-			const last = chat.messages.at(-1);
-			if (last?.from !== 'agent' || last.state !== 'working') continue;
-			end(last, 'stopped', 'Stopped, because fleet was closed');
-			this.#save(chat);
 		}
 	}
 
@@ -129,9 +128,10 @@ export class Chats {
 				`${chat.agent} now runs with ${agent.runner}, which doesn't know this conversation. Start a new one`
 			);
 		const answer: Answer = { from: 'agent', state: 'working', parts: [] };
-		chat.messages.push({ from: 'person', text }, answer);
-		chat.at = Date.now();
-		this.#save(chat);
+		const next = { at: Date.now(), messages: [...chat.messages, { from: 'person', text }, answer] };
+		// First, so nothing changes when it fails.
+		this.#save({ ...chat, ...next } as Chat);
+		Object.assign(chat, next);
 		const stop = new AbortController();
 		const ended = this.#turn(chat, agent, text, answer, stop.signal).finally(() => {
 			this.#turns.delete(id);
