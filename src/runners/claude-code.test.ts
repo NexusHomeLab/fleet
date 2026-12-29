@@ -1,44 +1,12 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { type TestContext, test } from 'node:test';
 import { readAgent } from '../agent.ts';
 import { runAgent } from '../runner.ts';
-import { complete, folderWith, settings } from '../testing.ts';
-
-/*
- * A stand-in for Claude Code. Its answer is what it was started with, and the task says how it behaves.
- * That Claude Code itself enforces these arguments has to be tried by hand: see README.md.
- */
-const standIn = `#!${process.execPath}
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-const say = (message) => console.log(JSON.stringify(message));
-const task = readFileSync(0, 'utf8');
-if (task === 'crash') { console.error('It broke'); process.exit(3); }
-if (task === 'hang') setInterval(() => {}, 1000);
-else {
-	const status = { offline: 'failed', slow: 'pending' }[task] ?? 'connected';
-	const tools = task === 'other' || task === 'slow' ? [] : ['mcp__my-app__read_it'];
-	console.log('not a message');
-	say({ type: 'system', subtype: 'init', tools, mcp_servers: [{ name: 'my-app', status }] });
-	const skill = process.argv.find((a) => a.startsWith('--plugin-dir='))?.slice(13);
-	const started = { task, args: process.argv.slice(2), env: process.env, cwd: process.cwd(),
-		files: readdirSync('.'), skill: skill && existsSync(skill + '/skills/do-it/SKILL.md') };
-	say({ type: 'result', subtype: 'success', is_error: task === 'error',
-		result: task === 'error' ? 'No such model' : JSON.stringify(started),
-		permission_denials: [{ tool_name: 'mcp__my-app__write_it' }, { tool_name: 'Skill', tool_input: { skill: 'x' } }],
-		usage: { input_tokens: 1, cache_read_input_tokens: 10, cache_creation_input_tokens: 100, output_tokens: 5 } });
-}
-`;
+import { complete, folderWith, settings, useStandIn } from '../testing.ts';
 
 function run(t: TestContext, task: string, files: Record<string, string> = complete) {
-	const bin = folderWith(t, { claude: standIn, 'package.json': '{ "type": "module" }' });
-	chmodSync(join(bin, 'claude'), 0o755);
-	const before = { ...process.env };
-	t.after(() => {
-		process.env = before;
-	});
-	process.env.PATH = bin + delimiter + before.PATH;
+	useStandIn(t);
 	process.env.ANTHROPIC_API_KEY = 'must not be passed on';
 	process.env.MY_APP_KEY = 'the-secret';
 	return runAgent(readAgent(folderWith(t, files)), task);
