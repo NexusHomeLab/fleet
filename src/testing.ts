@@ -40,7 +40,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 const say = (message) => console.log(JSON.stringify(message));
 if (process.argv[2] === 'purge') {
 	const folder = process.argv[3];
-	if (existsSync(folder + '/purged')) { console.error('No Claude Code project data found for ' + folder); process.exit(1); }
+	if (!existsSync(folder) || existsSync(folder + '/purged')) { console.error('No Claude Code project data found for ' + folder); process.exit(1); }
 	if (existsSync(folder + '/locked')) { console.error('It is locked'); process.exit(1); }
 	writeFileSync(folder + '/purged', ''); process.exit();
 }

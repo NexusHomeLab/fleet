@@ -174,7 +174,10 @@ async function run(
 		// Then it saves the part of the answer it has. Otherwise the agent wouldn't know what the person read.
 		killSignal: 'SIGINT'
 	});
-	const insist = () => setTimeout(() => child.kill('SIGKILL'), 3000).unref();
+	let killing: NodeJS.Timeout | undefined;
+	const insist = () => {
+		killing = setTimeout(() => child.kill('SIGKILL'), 3000);
+	};
 	signal.addEventListener('abort', insist, { once: true });
 	const failed = (text: string): Result => ({
 		...{ ok: false, text, refused: [] },
@@ -211,13 +214,20 @@ async function run(
 			else if (conversation) session = message.session_id ?? session;
 		}
 		if (message && conversation)
-			for (const progress of progressOf(message)) conversation.onProgress(progress);
+			try {
+				for (const progress of progressOf(message)) conversation.onProgress(progress);
+			} catch (error) {
+				// Nobody would see what it does from here on.
+				problem ??= String(error);
+				child.kill('SIGKILL');
+			}
 		if (message?.type === 'result') result = { ...resultOf(message), session };
 	}
 	await closed;
 	signal.removeEventListener('abort', insist);
+	clearTimeout(killing);
 	if (problem) return failed(problem);
-	if (/No conversation found/i.test(errors))
+	if (!result && /No conversation found/i.test(errors))
 		return failed('Claude Code no longer has this conversation. Start a new one');
 	return result ?? failed(`Claude Code stopped without an answer. ${errors}`.trim());
 }
@@ -245,11 +255,9 @@ function progressOf({ type, event, message, permission_denials = [] }: Message):
 	const { delta } = event ?? {};
 	if (delta?.type === 'text_delta' && delta.text) return [{ type: 'text', text: delta.text }];
 	if (type === 'result')
-		return permission_denials.map(({ tool_use_id = '' }) => ({
-			type: 'end',
-			id: tool_use_id,
-			state: 'refused'
-		}));
+		return permission_denials.flatMap(({ tool_use_id: id }): Progress[] =>
+			id ? [{ type: 'end', id, state: 'refused' }] : []
+		);
 	const blocks = Array.isArray(message?.content) ? message.content : [];
 	return blocks.flatMap((block): Progress[] => {
 		if (block.type === 'tool_use' && block.id && block.name)

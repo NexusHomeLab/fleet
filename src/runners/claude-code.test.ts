@@ -133,7 +133,23 @@ test('reports what the agent does, and can be stopped and continued', async (t) 
 	await run(t, 'hi', complete, {
 		conversation: { ...conversation, onProgress: (p) => seen.push(p) }
 	});
-	assert.deepEqual(seen[7], { type: 'end', id: '2', state: 'refused' });
+	// The other refusal has no id, so it's only in the result.
+	assert.deepEqual(seen.slice(7), [{ type: 'end', id: '2', state: 'refused' }]);
+});
+
+test('ends Claude Code when it ignores a stop, or when nobody can follow it', async (t) => {
+	const conversation = { folder: folderWith(t, {}), onProgress: () => {} };
+	const stop = new AbortController();
+	setTimeout(() => stop.abort(), 500);
+	const hanging = await run(t, 'hang', complete, { conversation, stop: stop.signal });
+	assert.equal(hanging.text, 'Stopped');
+	const onProgress = () => {
+		throw new Error('Broken');
+	};
+	const { ok, text } = await run(t, 'work', complete, {
+		conversation: { ...conversation, onProgress }
+	});
+	assert.deepEqual([ok, text], [false, 'Error: Broken']);
 });
 
 test('says when Claude Code has cleared the conversation', async (t) => {
@@ -150,6 +166,7 @@ test('forgets a conversation, and says when it could not', async (t) => {
 	await forget(folder);
 	assert.ok(existsSync(join(folder, 'purged')));
 	await forget(folder);
+	await forget('/no/such/folder');
 	const locked = folderWith(t, { locked: '' });
 	await assert.rejects(forget(locked), /kept its copy: It is locked/);
 });
