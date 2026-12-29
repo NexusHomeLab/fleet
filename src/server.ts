@@ -1,5 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AgentProblem } from './agent.ts';
 import { type Chat, ChatProblem, type Chats } from './chats.ts';
 
@@ -7,6 +9,21 @@ import { type Chat, ChatProblem, type Chats } from './chats.ts';
  * Serves chats to a page on this computer. There is no login, so it's never reachable from other devices, and it
  * refuses requests that another website could cause: that site could otherwise use the agents, and their tools.
  */
+
+/** The page's files, and no others. */
+const files: Record<string, string> = {
+	'/': 'index.html',
+	'/app.js': 'app.js',
+	'/markdown.js': 'markdown.js',
+	'/style.css': 'style.css',
+	'/icon.svg': 'icon.svg'
+};
+const types: Record<string, string> = {
+	html: 'text/html; charset=utf-8',
+	js: 'text/javascript',
+	css: 'text/css',
+	svg: 'image/svg+xml'
+};
 
 class Refused extends Error {
 	readonly status: number;
@@ -62,6 +79,11 @@ function check({ method, headers }: IncomingMessage, port: number) {
 
 async function answer(chats: Chats, request: IncomingMessage, response: ServerResponse) {
 	const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+	if (request.method === 'GET' && Object.hasOwn(files, pathname)) {
+		const file = files[pathname];
+		response.setHeader('Content-Type', types[file.split('.')[1]]);
+		return response.end(readFileSync(join(import.meta.dirname, '../page', file)));
+	}
 	const [, id = '', action = ''] = /^\/api\/chats\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
 	switch (`${request.method} ${id ? `/api/chats/:id/${action}` : pathname}`) {
 		case 'GET /api/home':

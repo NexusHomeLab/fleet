@@ -114,6 +114,15 @@ test('refuses other websites and names', async (t) => {
 	assert.equal(headers['x-dns-prefetch-control'], 'off');
 });
 
+test('serves the page and nothing else', async (t) => {
+	const { host } = await setUp(t);
+	const page = await (await fetch(`http://${host}/`)).text();
+	for (const [, address] of page.matchAll(/(?:src|href)="(\/[^"]+)"/g))
+		assert.equal((await fetch(`http://${host}${address}`)).status, 200, address);
+	for (const address of ['/package.json', '/../package.json', '/%2e%2e/package.json'])
+		assert.equal((await fetch(`http://${host}${address}`)).status, 404, address);
+});
+
 test('explains what it cannot do', async (t) => {
 	const { call } = await setUp(t);
 	for (const [method, path, body, status] of [
