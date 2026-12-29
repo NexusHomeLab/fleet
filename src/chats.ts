@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { basename, join } from 'node:path';
 import { type Agent, AgentProblem, readAgent } from './agent.ts';
 import { type Action, keysFor, type Progress, type Result, runAgent, runnerFor } from './runner.ts';
@@ -53,6 +61,7 @@ export class Chats {
 	readonly #watchers = new Map<string, Set<() => void>>();
 
 	constructor(agents: string, data: string, env = process.env) {
+		if (!existsSync(agents)) throw new AgentProblem(`There is no folder ${agents}`);
 		this.#agents = agents;
 		this.#data = data;
 		this.#env = env;
@@ -161,7 +170,11 @@ export class Chats {
 	async remove(id: string) {
 		const chat = this.get(id);
 		await this.stop(id);
-		await runnerFor(chat).forget(this.#work(chat));
+		await runnerFor(chat)
+			.forget(this.#work(chat))
+			.catch((problem: Error) => {
+				throw new ChatProblem(problem.message);
+			});
 		this.#chats.delete(id);
 		rmSync(join(this.#data, id), { recursive: true, force: true });
 		this.#changed(id);

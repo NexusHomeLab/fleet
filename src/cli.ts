@@ -1,9 +1,14 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { AgentProblem, readAgent } from './agent.ts';
+import { Chats } from './chats.ts';
 import { runAgent, runnerFor } from './runner.ts';
+import { serve } from './server.ts';
 
 const usage = `Usage:
   node src/cli.ts check <folder>          Checks an agent's folder
-  node src/cli.ts run <folder> "<task>"   Gives the agent a task and prints its answer`;
+  node src/cli.ts run <folder> "<task>"   Gives the agent a task and prints its answer
+  node src/cli.ts serve <folder>          Lets you chat with every agent in a folder, on this computer`;
 
 /**
  * Replaces invisible characters that could move the cursor or reorder text from a folder, an app or a model.
@@ -43,6 +48,20 @@ try {
 			`Tokens: ${tokens.read} read (${tokens.cached} from the cache), ${tokens.written} written`
 		);
 		process.exitCode = ok ? 0 : 1;
+	} else if (command === 'serve' && folder && task === undefined) {
+		const data = process.env.FLEET_DATA || join(homedir(), '.local/share/fleet');
+		const chats = new Chats(folder, data);
+		const problems = chats.agents().filter(({ problem }) => problem);
+		for (const { name, problem } of problems) console.error(plain(`${name}: ${problem}`));
+		const port = Number(process.env.FLEET_PORT || 4100);
+		const server = await serve(chats, port);
+		console.log(`Open http://localhost:${port}. Press Ctrl+C to stop`);
+		for (const signal of ['SIGINT', 'SIGTERM'] as const)
+			process.once(signal, async () => {
+				await chats.stopAll();
+				server.closeAllConnections();
+				server.close();
+			});
 	} else {
 		console.error(usage);
 		process.exitCode = 2;
