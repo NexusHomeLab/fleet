@@ -1,0 +1,11 @@
+# Only what fleet needs. Nobody's agents, conversations or keys may end up in the image.
+*
+!src
+!page
+!package.json
+!package-lock.json
+!.npmrc
+**/*.test.ts
+src/testing.ts
+**/.DS_Store
+**/.env*

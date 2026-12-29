@@ -1,99 +1,77 @@
 # Run fleet on a Mac mini, and use it on your laptop and phone
 
-`fleet` runs on a Mac that stays on. Your other devices open the same page through [Tailscale](https://tailscale.com), a
-private network between your own devices. Nothing is open to the internet.
+`fleet` runs in Docker on a Mac that stays on. Your other devices open the same page through
+[Tailscale](https://tailscale.com), a private network between your own devices. Nothing is open to the internet.
 
 It's for one person. Whoever can open the page can read every conversation and use every agent, with your login at the
-model's provider. Someone else needs a `fleet` of their own, under their own account on the Mac.
+model's provider. Someone else needs a `fleet` of their own.
 
 ## Before you start
 
-On the mini, sitting at it or with Screen Sharing. Over SSH, macOS keeps your keychain locked.
-
-- Install Node 26, [Claude Code](https://code.claude.com) and Tailscale. Run `claude` once and log in.
-- In System Settings > Energy, turn on "Prevent automatic sleeping when the display is off".
-- On your laptop and phone, install Tailscale and log in with the same account.
+- On the mini: Docker with Compose, and Tailscale. In System Settings > Energy, turn on "Prevent automatic sleeping when
+  the display is off".
+- On your laptop and phone: Tailscale, logged in with the same account.
+- On any computer: [Claude Code](https://code.claude.com), for step 2.
 
 ## Set it up
 
-1. Get `fleet`:
+On the mini:
+
+1. Make a folder for it, get [`compose.yaml`](../compose.yaml), and put your agents' folders in `agents`:
 
    ```bash
-   git clone https://github.com/NexusHomeLab/fleet.git ~/fleet
-   cd ~/fleet && npm ci
+   mkdir -p ~/fleet/agents && cd ~/fleet
+   curl -fsSLO https://raw.githubusercontent.com/NexusHomeLab/fleet/main/compose.yaml
    ```
 
-2. Copy your agents' folders to `~/agents`, and check each one:
+   In `agent.yaml`, `localhost` now means the container. Use an app's `https` address instead.
+
+2. Get a token for your Claude subscription. It lasts a year. Run this on a computer where you can open a browser:
 
    ```bash
-   node src/cli.ts check ~/agents/<name>
+   claude setup-token
    ```
 
-   In `agent.yaml`, `localhost` now means the mini.
-
-3. Put each key that your agents need in the keychain, under the name that `agent.yaml` uses. This asks for the key, so it
-   doesn't end up in your shell's history:
-
-   ```bash
-   security add-generic-password -U -a "$USER" -s MY_APP_KEY -w
-   ```
-
-4. Share the page with your own devices. `Tailscale serve status` lists what you already share. If port 8443 is in that
-   list, choose another one here and in every later step, or this takes its place:
+3. Share the page with your own devices. `Tailscale serve status` lists what you already share. If port 8443 is in that
+   list, choose another one here and in step 4, or this takes its place:
 
    ```bash
    /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=8443 4100
    ```
 
-   It prints the address, such as `https://my-mini.example.ts.net:8443`. The first time, it may ask you to turn on HTTPS.
+   It prints the address. The first time, it may ask you to turn on HTTPS.
 
-5. Create the script that starts `fleet`. Before you run this, fill in the address from step 4 and the login that you use
-   for Tailscale:
-
-   ```bash
-   mkdir -p ~/.config/fleet
-   cat > ~/.config/fleet/start <<END
-   #!/bin/zsh
-   export PATH="$(dirname "$(which node)"):$(dirname "$(which claude)"):/usr/bin:/bin"
-   export FLEET_URL="https://my-mini.example.ts.net:8443"
-   export FLEET_USER="me@example.com"
-   cd ~/fleet && exec node src/cli.ts serve ~/agents
-   END
-   chmod 700 ~/.config/fleet/start
-   ```
-
-   Then open the file and add a line for each key from step 3, above the line that starts with `cd`:
+4. Create the settings file, which only you can read, and open it:
 
    ```bash
-   export MY_APP_KEY="$(security find-generic-password -s MY_APP_KEY -w)"
+   touch .env && chmod 600 .env && open -e .env
    ```
 
-6. Let macOS start it when you log in, and again if it stops:
+   Fill in the address from step 3, your login at Tailscale, the token from step 2, and each key that your agents need,
+   under the name that `agent.yaml` uses:
+
+   ```
+   FLEET_URL=https://my-mini.example.ts.net:8443
+   FLEET_USER=me@example.com
+   CLAUDE_CODE_OAUTH_TOKEN=
+   MY_APP_KEY=
+   ```
+
+5. Start it. This waits until it's healthy:
 
    ```bash
-   cat > ~/Library/LaunchAgents/fleet.plist <<END
-   <?xml version="1.0" encoding="UTF-8"?>
-   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-   <plist version="1.0">
-   <dict>
-     <key>Label</key><string>fleet</string>
-     <key>ProgramArguments</key><array><string>$HOME/.config/fleet/start</string></array>
-     <key>RunAtLoad</key><true/>
-     <key>KeepAlive</key><true/>
-     <key>StandardOutPath</key><string>$HOME/Library/Logs/fleet.log</string>
-     <key>StandardErrorPath</key><string>$HOME/Library/Logs/fleet.log</string>
-   </dict>
-   </plist>
-   END
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/fleet.plist
-   cat ~/Library/Logs/fleet.log
+   docker compose up -d --build --wait
    ```
 
-   The last line shows both addresses. If something is wrong, it says what.
+6. Check each agent:
+
+   ```bash
+   docker compose exec fleet node src/cli.ts check /agents/<name>
+   ```
 
 ## Open it on your devices
 
-Turn on Tailscale on the device and open the address from step 4, including `https://` and the port.
+Turn on Tailscale on the device and open the address from step 3, including `https://` and the port.
 
 | Device           | To open it like an app                                           |
 | ---------------- | ---------------------------------------------------------------- |
@@ -107,36 +85,39 @@ notifications yet.
 
 ## Look after it
 
-| To                           | Do this on the mini                                                               |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| Change an agent              | Edit its folder. It applies from the next message                                 |
-| Add or change a key          | Step 3, its line in `~/.config/fleet/start`, then restart                         |
-| Restart                      | `launchctl kickstart -k gui/$(id -u)/fleet`                                       |
-| Update                       | `cd ~/fleet && git pull && npm ci`, then restart                                  |
-| See what went wrong          | `tail ~/Library/Logs/fleet.log`                                                   |
-| See when Claude's login ends | `claude auth status --text`                                                       |
-| Stop it                      | `launchctl bootout gui/$(id -u)/fleet`. To keep it off, also delete `fleet.plist` |
-| Stop sharing it              | `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https=8443 off`     |
+In `~/fleet` on the mini:
 
-Restarting stops an answer that is being written. You can continue the conversation after.
+| To                      | Do this                                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Change an agent         | Edit its folder. It applies from the next message                                                                                                         |
+| Change a key or setting | Edit `.env`, then `docker compose up -d --wait`                                                                                                           |
+| See what went wrong     | `docker compose logs --tail 50`                                                                                                                           |
+| Upgrade fleet           | Read the [release notes](https://github.com/NexusHomeLab/fleet/releases), then `docker compose build --pull && docker compose up -d --wait`               |
+| Upgrade Claude Code     | Change its version in `compose.yaml`, then `docker compose up -d --build --wait`. Then [check the limits](../README.md#what-protects-you-and-what-doesnt) |
+| Stop it                 | `docker compose down`. With `-v`, this also deletes all conversations                                                                                     |
+| Stop sharing it         | `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https=8443 off`                                                                             |
 
-Conversations are in `~/.local/share/fleet` and aren't backed up.
+To choose when to upgrade, put a version instead of `latest` in `compose.yaml`, such as `fleet:0.1.0`. That's also how you
+go back to an older one.
+
+Restarting stops an answer that is being written. You can continue the conversation after. Conversations are in the
+Docker volume `fleet_data` and aren't backed up.
 
 ## If it doesn't work
 
-| You see                        | Reason                                                                                         |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| This login is not allowed      | `FLEET_USER` isn't the login of this device in Tailscale, or the device has a tag              |
-| This address is not allowed    | `FLEET_URL` isn't exactly the address you opened                                               |
-| The page doesn't load          | Tailscale is off on the device, the mini is asleep, or nobody has logged in since it restarted |
-| `set MY_APP_KEY`               | The key's line is missing in `~/.config/fleet/start`, or the key isn't in the keychain         |
-| An agent can't reach the model | Claude Code's login has ended. Run `claude` on the mini and log in                             |
+| You see                         | Reason                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| This login is not allowed       | `FLEET_USER` isn't the login of this device in Tailscale, or the device has a tag    |
+| This address is not allowed     | `FLEET_URL` isn't exactly the address you opened                                     |
+| The page doesn't load           | Tailscale is off on the device, or the mini is asleep or Docker isn't running        |
+| `set MY_APP_KEY`                | The key is missing in `.env`                                                         |
+| Not logged in, or a token error | `CLAUDE_CODE_OAUTH_TOKEN` is missing, incomplete or older than a year. Repeat step 2 |
 
 ## What protects it
 
-- `fleet` listens only on the mini itself. Other devices always come through Tailscale, which tells `fleet` whose device
-  it is, and `fleet` accepts only `FLEET_USER`.
+- The container has only your agents' folders, which it can't change, and its own conversations.
+- Only the mini itself can reach the port. Other devices come through Tailscale, which tells `fleet` whose device it is,
+  and `fleet` accepts only `FLEET_USER`.
 - **Don't use `tailscale funnel` or forward the port on your router.** They are for making things public.
-- Anyone holding your unlocked phone or laptop can use your agents.
-- There is no container: `fleet` runs as you, and other programs on the mini can reach it without a login. See
-  [what protects you, and what doesn't](../README.md#what-protects-you-and-what-doesnt).
+- **`.env` holds your keys and your Claude login.** Whoever reads it can use them.
+- Anyone holding your unlocked phone or laptop can use your agents, and so can other programs on the mini.

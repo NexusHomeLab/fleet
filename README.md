@@ -47,7 +47,7 @@ An agent sends everything again for each step, so most of the tokens it reads us
 
 `serve` takes the folder that holds your agents' folders, and keeps conversations with them. Other programs on your
 computer can reach it too, without a login, but other devices and websites can't. To use it on your phone and laptop, see
-[Run fleet on a Mac mini](docs/mac-mini.md). You can set:
+[Run fleet on a Mac mini](docs/mac-mini.md), with Docker. You can set:
 
 | Variable     | Meaning                                                                                        |
 | ------------ | ---------------------------------------------------------------------------------------------- |
@@ -74,10 +74,26 @@ A runner is two functions, to run an agent and to forget a conversation: see `sr
 - An agent has no shell, files or web access. It reaches only the tools and skills you list, whatever its instructions say.
 - Commands and hooks inside a skill don't run.
 - An agent's keys stay out of arguments and files.
-- **There is no container yet.** `fleet` relies on the runner to enforce these limits.
+- `fleet` relies on the runner to enforce these limits. In a [container](docs/mac-mini.md), an agent that gets past them
+  still can't reach your other files, but it could read the keys and conversations of your other agents.
 - **What the agent reads goes to the model's provider,** and `claude-code` also tells the model your account's email address.
 - Give each agent its own key with as few rights as possible, so a mistake here can't do more than the key allows.
 
 After changing a runner or updating its program, check the limits with the real one: ask an agent for a tool and a skill
 that it doesn't list. Neither should work. For `claude-code`, also ask which skills it was told about, and try to load
 those of Claude Code itself, such as `code-review`.
+
+## Releases
+
+Pushing a tag such as `v0.1.0` on `main` publishes the image `ghcr.io/nexushomelab/fleet` for Intel/AMD and ARM, and
+writes the release notes, with the image's version and digest. Only the owner does that.
+
+Until 1.0, the numbers mean:
+
+| Version           | Means                                                                             |
+| ----------------- | --------------------------------------------------------------------------------- |
+| `0.2.1` → `0.2.2` | Only fixes. Nothing to do                                                         |
+| `0.2.2` → `0.3.0` | Something new, or something you have to change. Read the notes before you upgrade |
+
+A PR that makes people change something has a `!` in its title, such as `feat!: rename a setting`, and says what to do.
+The titles become the release notes. The image doesn't hold a runner's program: `compose.yaml` adds it, with a version of its own.
