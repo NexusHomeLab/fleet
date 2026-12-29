@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="color-scheme" content="light dark" />
+		<title>fleet</title>
+		<link rel="icon" href="/icon.svg" />
+		<link rel="stylesheet" href="/style.css" />
+		<script type="module" src="/app.js"></script>
+	</head>
+	<body>
+		<nav id="home" aria-label="Agents and conversations">
+			<h1>fleet</h1>
+			<h2>Agents</h2>
+			<ul id="agents"></ul>
+			<h2>Conversations</h2>
+			<ul id="chats"></ul>
+		</nav>
+		<main id="chat">
+			<header>
+				<a href="#" class="back" aria-label="Back to the agents">←</a>
+				<span id="flag"></span>
+				<div>
+					<h2 id="agent"></h2>
+					<p id="title"></p>
+				</div>
+				<button id="delete" type="button">Delete</button>
+			</header>
+			<ol id="messages" tabindex="-1" aria-label="Messages"></ol>
+			<p id="problem" role="alert"></p>
+			<p id="status" role="status"></p>
+			<form id="form">
+				<textarea id="text" rows="1" autocomplete="off" required></textarea>
+				<button id="send">Send</button>
+				<button id="stop" type="button">Stop</button>
+			</form>
+		</main>
+		<p id="choose">Choose an agent to start a conversation.</p>
+	</body>
+</html>
