@@ -59,7 +59,14 @@ export class Chats {
 		// Only for this person: conversations are private.
 		mkdirSync(data, { recursive: true, mode: 0o700 });
 		for (const id of readdirSync(data).filter((name) => /^[0-9a-f-]{36}$/.test(name))) {
-			const chat: Chat = JSON.parse(readFileSync(join(data, id, 'chat.json'), 'utf8'));
+			let chat: Chat;
+			try {
+				chat = JSON.parse(readFileSync(join(data, id, 'chat.json'), 'utf8'));
+			} catch {
+				// The others still work.
+				console.error(`Skipped a conversation that can't be read: ${join(data, id)}`);
+				continue;
+			}
 			this.#chats.set(id, chat);
 			const last = chat.messages.at(-1);
 			if (last?.from !== 'agent' || last.state !== 'working') continue;
@@ -102,7 +109,13 @@ export class Chats {
 		const chat: Chat = { id: randomUUID(), agent: name, runner, title, at: 0, messages: [] };
 		mkdirSync(this.#work(chat), { recursive: true, mode: 0o700 });
 		this.#chats.set(chat.id, chat);
-		this.send(chat.id, text);
+		try {
+			this.send(chat.id, text);
+		} catch (problem) {
+			this.#chats.delete(chat.id);
+			rmSync(join(this.#data, chat.id), { recursive: true, force: true });
+			throw problem;
+		}
 		return chat;
 	}
 
@@ -122,7 +135,12 @@ export class Chats {
 		const stop = new AbortController();
 		const ended = this.#turn(chat, agent, text, answer, stop.signal).finally(() => {
 			this.#turns.delete(id);
-			this.#save(chat);
+			try {
+				this.#save(chat);
+			} catch (problem) {
+				// The answer is still there until fleet is closed.
+				console.error(problem);
+			}
 			this.#changed(id);
 		});
 		this.#turns.set(id, { stop, ended });
@@ -179,7 +197,7 @@ export class Chats {
 		const conversation = { folder: this.#work(chat), session: chat.session, onProgress };
 		try {
 			const result = await runAgent(agent, text, { stop, conversation }, this.#env);
-			chat.session = result.session;
+			chat.session = result.session ?? chat.session;
 			answer.tokens = result.tokens;
 			if (!result.ok) return end(answer, stop.aborted ? 'stopped' : 'failed', result.text);
 			if (!answer.parts.some((part) => part.type === 'text'))

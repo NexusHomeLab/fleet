@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { Chats } from './chats.ts';
@@ -94,6 +94,29 @@ test('explains a failure, a changed runner and what does not exist', async (t) =
 	assert.throws(() => chats.send(id, 'hi'), /limits/);
 	assert.throws(() => chats.start('../helper', 'hi'), /no such agent/);
 	assert.throws(() => chats.get('x'), /no such conversation/);
+});
+
+test('a conversation that cannot be read does not stop the others', async (t) => {
+	const { agents, data, chats } = setUp(t);
+	const { id } = chats.start('helper', 'hi');
+	await until(chats, id, ended);
+	mkdirSync(join(data, '00000000-0000-0000-0000-000000000000'));
+	const broken = chats.start('helper', 'hi').id;
+	await until(chats, broken, ended);
+	writeFileSync(join(data, broken, 'chat.json'), '{');
+	assert.deepEqual(
+		new Chats(agents, data, env).list().map((chat) => chat.id),
+		[id]
+	);
+});
+
+test('an answer that cannot be saved is still shown', async (t) => {
+	const { data, chats } = setUp(t);
+	t.mock.method(console, 'error', () => {});
+	const { id } = chats.start('helper', 'work');
+	rmSync(join(data, id), { recursive: true });
+	await chats.stop(id);
+	assert.equal((chats.get(id).messages.at(-1) as any).state, 'stopped');
 });
 
 test('deleting removes both copies, or neither', async (t) => {
