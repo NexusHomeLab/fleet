@@ -62,7 +62,7 @@ const cases: [string, string, unknown][] = [
 	[
 		'a picture as a link',
 		'![x](https://a.example/?q=1)',
-		[['p', [['a', ['x'], 'https://a.example/?q=1']]]]
+		[['p', [['a', ['x (https://a.example/?q=1)'], 'https://a.example/?q=1']]]]
 	],
 	['no other kinds of links', '[x](javascript:alert(1))', [['p', ['[x](javascript:alert(1))']]]]
 ];

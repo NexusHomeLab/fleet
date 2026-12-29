@@ -17,7 +17,9 @@ function inline(text) {
 		if (code) nodes.push(['code', [code]]);
 		else if (strong) nodes.push(['strong', inline(strong)]);
 		else if (em) nodes.push(['em', inline(em)]);
-		else nodes.push(['a', [label || address], address]);
+		// The whole address, so a person sees where it goes and what it would send.
+		else
+			nodes.push(['a', [label && label !== address ? `${label} (${address})` : address], address]);
 	}
 	if (at < text.length) nodes.push(text.slice(at));
 	return nodes;

@@ -20,8 +20,8 @@ async function call(method, path, body) {
 	const response = await fetch(path, options).catch(() => {
 		throw new Error('fleet can’t be reached. Is it still running?');
 	});
-	const answer = await response.json();
-	if (!response.ok) throw new Error(answer.message);
+	const answer = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(answer.message ?? 'Something went wrong');
 	return answer;
 }
 
