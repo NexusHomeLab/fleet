@@ -3,7 +3,7 @@
 A platform for running AI agents that you describe in a folder. You decide how an agent behaves, which model it uses
 and what it can reach. `fleet` comes without agents and adds nothing to your instructions.
 
-It's at an early stage: it checks a folder and runs an agent once, when you ask.
+It's at an early stage: it checks a folder, runs an agent once when you ask, and keeps conversations on one computer.
 
 ## Describe an agent
 
@@ -38,10 +38,23 @@ You need Node 26. Run `npm ci` once, then:
 ```bash
 node src/cli.ts check <folder>
 node src/cli.ts run <folder> "<task>"
+node src/cli.ts serve <folder>
 ```
 
 `run` prints the answer to standard output. What was refused, the tokens used and any problem go to standard error.
 An agent sends everything again for each step, so most of the tokens it reads usually come from the cache, which costs less.
+
+`serve` takes the folder that holds your agents' folders, and keeps conversations with them. Other programs on your
+computer can reach it too, but other devices and websites can't. There is no login. You can set:
+
+| Variable     | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `FLEET_DATA` | Where conversations are kept, only for you. Usually `~/.local/share/fleet` |
+| `FLEET_PORT` | Usually 4100                                                               |
+
+A change to an agent applies from the next message. The runner's program keeps a copy of each conversation, and deleting
+one deletes both. Claude Code clears its copy after 30 days without use. Then you can still read the conversation, but
+not go on with it.
 
 ## Runners
 
