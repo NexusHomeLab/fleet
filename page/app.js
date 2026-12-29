@@ -1,0 +1,218 @@
+import { parse } from './markdown.js';
+
+const $ = (id) => document.getElementById(id);
+/** An element with children. Text is always text, never HTML. */
+const el = (tag, props = {}, ...children) => {
+	const element = Object.assign(document.createElement(tag), props);
+	element.append(...children);
+	return element;
+};
+
+/** What's open: a chat, or a new one with an agent. */
+let open = {};
+let agents = [];
+let messages = [];
+let events;
+
+async function call(method, path, body) {
+	const headers = { 'Content-Type': 'application/json' };
+	const options = method === 'GET' ? {} : { method, headers, body: JSON.stringify(body ?? {}) };
+	const response = await fetch(path, options).catch(() => {
+		throw new Error('fleet can’t be reached. Is it still running?');
+	});
+	const answer = await response.json().catch(() => ({}));
+	if (!response.ok) throw new Error(answer.message ?? 'Something went wrong');
+	return answer;
+}
+
+/** Shows a problem instead of losing it. */
+const attempt =
+	(action) =>
+	async (...values) => {
+		$('problem').textContent = '';
+		try {
+			await action(...values);
+		} catch (problem) {
+			$('problem').textContent = problem.message;
+		}
+	};
+
+/** Each agent gets a signal flag, chosen by its name. */
+const flagOf = (name) => `flag flag${[...name].reduce((sum, c) => sum + c.codePointAt(0), 0) % 8}`;
+const flag = (name) => el('span', { className: flagOf(name), ariaHidden: 'true' });
+
+function when(at) {
+	const date = new Date(at);
+	const today = date.toDateString() === new Date().toDateString();
+	return date.toLocaleString(
+		[],
+		today ? { timeStyle: 'short' } : { day: 'numeric', month: 'short' }
+	);
+}
+
+async function showHome() {
+	const home = await call('GET', '/api/home');
+	agents = home.agents;
+	$('agents').replaceChildren(
+		...agents.map(({ name, description, problem }) => {
+			const about = el('small', {}, problem ?? description ?? '');
+			const text = el('span', {}, el('strong', {}, name), about);
+			const row = problem
+				? el('div', { className: 'row broken' }, flag(name), text)
+				: el('a', { className: 'row', href: `#new/${encodeURIComponent(name)}` }, flag(name), text);
+			if (!problem && open.agent === name && !open.id) row.ariaCurrent = 'page';
+			return el('li', {}, row);
+		})
+	);
+	const rows = home.chats.map(({ id, agent, title, at, working }) => {
+		const about = el('small', {}, `${agent}, ${working ? 'answering now' : when(at)}`);
+		const row = el('a', { className: 'row', href: `#chat/${id}` }, el('span', {}, title, about));
+		if (open.id === id) row.ariaCurrent = 'page';
+		return el('li', {}, row);
+	});
+	$('chats').replaceChildren(...(rows.length ? rows : [el('li', {}, el('small', {}, 'None yet'))]));
+}
+
+const element = (node) => {
+	if (typeof node === 'string') return node;
+	const [tag, children, address] = node;
+	const link = address ? { href: address, target: '_blank', rel: 'noreferrer' } : {};
+	const made = el(tag, link, ...children.map(element));
+	// Wide tables scroll on their own.
+	return tag === 'table' ? el('div', { className: 'wide', tabIndex: 0 }, made) : made;
+};
+
+const states = { started: 'Using', done: 'Used', failed: 'Failed:', refused: 'Refused:' };
+
+function partsOf(parts) {
+	const made = [];
+	for (const [i, part] of parts.entries()) {
+		if (part.type === 'text') made.push(...parse(part.text).map(element));
+		else {
+			const before = parts[i - 1];
+			const name = part.name.replaceAll('_', ' ');
+			// Several in a row are one line.
+			if (before?.type === 'action' && before.app === part.app && before.state === part.state)
+				made.at(-1).append(`, ${name}`);
+			else
+				made.push(
+					el(
+						'p',
+						{ className: `action ${part.state}` },
+						`${states[part.state]} ${part.app}: ${name}`
+					)
+				);
+		}
+	}
+	return made;
+}
+
+function messageOf(message) {
+	if (message.from === 'person')
+		return el(
+			'li',
+			{ className: 'person' },
+			el('span', { className: 'hidden' }, 'You: '),
+			message.text
+		);
+	const item = el('li', {}, el('span', { className: 'hidden' }, `${open.agent}: `));
+	item.append(...partsOf(message.parts));
+	if (message.state === 'working') item.append(el('p', { className: 'working' }, 'Working…'));
+	if (message.problem) item.append(el('p', { className: 'ended' }, message.problem));
+	return item;
+}
+
+function showMessages({ from, messages: changed }) {
+	const list = $('messages');
+	const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+	const wasWorking = messages.at(-1)?.state === 'working';
+	messages.splice(from, messages.length, ...changed);
+	while (list.children.length > from) list.lastChild.remove();
+	list.append(...changed.map(messageOf));
+	if (atEnd || from === 0) list.scrollTop = list.scrollHeight;
+	const working = messages.at(-1)?.state === 'working';
+	document.body.classList.toggle('answering', working);
+	// Not word by word, which a screen reader couldn't keep up with.
+	if (working !== wasWorking) {
+		$('status').textContent = working ? `${open.agent} is working` : `${open.agent} has answered`;
+		showHome().catch(() => {});
+	}
+}
+
+function follow(id) {
+	events = new EventSource(`/api/chats/${id}/events`);
+	events.onmessage = ({ data }) => {
+		const chat = JSON.parse(data);
+		open.agent = chat.agent;
+		showHeader(chat.agent, chat.title);
+		$('problem').textContent = '';
+		showMessages(chat);
+	};
+	events.addEventListener('gone', () => (location.hash = ''));
+	events.onerror = () => {
+		$('problem').textContent = 'The connection was lost. Trying again…';
+	};
+}
+
+function showHeader(agent, title) {
+	$('agent').textContent = agent;
+	$('title').textContent = title;
+	$('flag').className = flagOf(agent);
+	$('text').placeholder = `Message ${agent}`;
+	$('text').ariaLabel = `Message ${agent}`;
+	document.title = `${title || agent} – fleet`;
+}
+
+const show = attempt(async () => {
+	events?.close();
+	const [kind, value = ''] = location.hash.slice(1).split('/');
+	open =
+		kind === 'chat' ? { id: value } : kind === 'new' ? { agent: decodeURIComponent(value) } : {};
+	messages = [];
+	$('messages').replaceChildren();
+	$('status').textContent = '';
+	document.title = 'fleet';
+	document.body.className = kind === 'chat' || kind === 'new' ? 'open' : '';
+	$('delete').hidden = !open.id;
+	if (open.id) follow(open.id);
+	else if (open.agent) {
+		showHeader(open.agent, 'New conversation');
+		$('text').focus();
+	}
+	await showHome();
+});
+
+const send = attempt(async () => {
+	const text = $('text').value;
+	if (!text.trim() || document.body.classList.contains('answering')) return;
+	if (open.id) await call('POST', `/api/chats/${open.id}/messages`, { text });
+	else location.hash = `chat/${(await call('POST', '/api/chats', { agent: open.agent, text })).id}`;
+	$('text').value = '';
+	$('messages').scrollTop = $('messages').scrollHeight;
+});
+
+$('form').addEventListener('submit', (event) => {
+	event.preventDefault();
+	send();
+});
+$('text').addEventListener('keydown', (event) => {
+	// On a phone, Enter starts a new line, and the button sends.
+	if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+	if (!matchMedia('(pointer: fine)').matches) return;
+	event.preventDefault();
+	send();
+});
+$('stop').addEventListener(
+	'click',
+	attempt(() => call('POST', `/api/chats/${open.id}/stop`))
+);
+$('delete').addEventListener(
+	'click',
+	attempt(async () => {
+		if (!confirm('Delete this conversation? This can’t be undone.')) return;
+		await call('DELETE', `/api/chats/${open.id}`);
+		location.hash = '';
+	})
+);
+addEventListener('hashchange', show);
+show();
