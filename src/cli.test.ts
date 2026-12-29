@@ -27,6 +27,27 @@ test('a problem is explained without control characters, and fails', (t) => {
 	assert.match(stderr, /^the folder has a\uFFFD\[2J\uFFFDb, but/);
 });
 
+test('serve needs an address and a login for other devices', (t) => {
+	const folder = folderWith(t, {});
+	const serve = (FLEET_URL: string, FLEET_USER: string) => {
+		// Only an administrator may use port 1, so it also ends when the address is accepted.
+		const env = { ...process.env, FLEET_DATA: folder, FLEET_PORT: '1', FLEET_URL, FLEET_USER };
+		const args = [join(import.meta.dirname, 'cli.ts'), 'serve', folder];
+		return spawnSync(process.execPath, args, { encoding: 'utf8', env, timeout: 10_000 }).stderr;
+	};
+	assert.match(serve('https://a.example', ''), /both/);
+	assert.match(serve('', 'me@example.com'), /both/);
+	for (const url of [
+		'a.example',
+		'http://a.example',
+		'https://a.example/x',
+		'https://me@a.example'
+	])
+		assert.match(serve(url, 'me@example.com'), /FLEET_URL must look like/, url);
+	for (const url of ['https://A.example', 'https://a.example:443/', 'https://a.example:8443'])
+		assert.doesNotMatch(serve(url, 'me@example.com'), /FLEET_URL/, url);
+});
+
 test('anything else explains how to use it', () => {
 	const { status, stderr } = cli();
 	assert.equal(status, 2);

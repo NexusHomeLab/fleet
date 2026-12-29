@@ -140,7 +140,7 @@ function showMessages({ from, messages: changed }) {
 }
 
 function follow(id) {
-	events = new EventSource(`/api/chats/${id}/events`);
+	events = new EventSource(`/api/chats/${encodeURIComponent(id)}/events`);
 	events.onmessage = ({ data }) => {
 		const chat = JSON.parse(data);
 		open.agent = chat.agent;
@@ -185,7 +185,7 @@ const show = attempt(async () => {
 const send = attempt(async () => {
 	const text = $('text').value;
 	if (!text.trim() || document.body.classList.contains('answering')) return;
-	if (open.id) await call('POST', `/api/chats/${open.id}/messages`, { text });
+	if (open.id) await call('POST', `/api/chats/${encodeURIComponent(open.id)}/messages`, { text });
 	else location.hash = `chat/${(await call('POST', '/api/chats', { agent: open.agent, text })).id}`;
 	$('text').value = '';
 	$('messages').scrollTop = $('messages').scrollHeight;
@@ -204,13 +204,13 @@ $('text').addEventListener('keydown', (event) => {
 });
 $('stop').addEventListener(
 	'click',
-	attempt(() => call('POST', `/api/chats/${open.id}/stop`))
+	attempt(() => call('POST', `/api/chats/${encodeURIComponent(open.id)}/stop`))
 );
 $('delete').addEventListener(
 	'click',
 	attempt(async () => {
 		if (!confirm('Delete this conversation? This can’t be undone.')) return;
-		await call('DELETE', `/api/chats/${open.id}`);
+		await call('DELETE', `/api/chats/${encodeURIComponent(open.id)}`);
 		location.hash = '';
 	})
 );

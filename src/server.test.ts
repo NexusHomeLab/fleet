@@ -4,17 +4,17 @@ import type { AddressInfo } from 'node:net';
 import { type TestContext, test } from 'node:test';
 import { Chats } from './chats.ts';
 import { runnerFor } from './runner.ts';
-import { serve } from './server.ts';
+import { type Remote, serve } from './server.ts';
 import { complete, folderWith, useStandIn } from './testing.ts';
 
-async function setUp(t: TestContext) {
+async function setUp(t: TestContext, remote?: Remote) {
 	useStandIn(t);
 	const agents = folderWith(
 		t,
 		Object.fromEntries(Object.entries(complete).map(([file, text]) => [`helper/${file}`, text]))
 	);
 	const chats = new Chats(agents, folderWith(t, {}), { MY_APP_KEY: 'the-secret' });
-	const server = await serve(chats, 0);
+	const server = await serve(chats, 0, remote);
 	t.after(async () => {
 		await chats.stopAll();
 		server.closeAllConnections();
@@ -112,6 +112,35 @@ test('refuses other websites and names', async (t) => {
 	assert.match(headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
 	assert.equal(headers['access-control-allow-origin'], undefined);
 	assert.equal(headers['x-dns-prefetch-control'], 'off');
+});
+
+test('lets in one person from other devices', async (t) => {
+	const start = { agent: 'helper', text: 'hi' };
+	const origin = 'https://my-server.example.ts.net:8443';
+	const host = new URL(origin).host;
+	const device = {
+		host,
+		origin,
+		'x-forwarded-host': host,
+		'tailscale-user-login': 'Me@example.com'
+	};
+	const { call } = await setUp(t, { origin, user: 'me@example.com' });
+	assert.equal((await call('POST', '/api/chats', start, device)).status, 200);
+	assert.equal((await call('GET', '/api/home')).status, 200, 'this computer needs no login');
+	for (const wrong of [
+		{ 'tailscale-user-login': 'other@example.com' },
+		// A device with a tag, or someone from the internet.
+		{ 'tailscale-user-login': [] },
+		{ host: 'evil.example' },
+		{ origin: 'https://evil.example' }
+	])
+		assert.equal((await call('POST', '/api/chats', start, { ...device, ...wrong })).status, 403);
+
+	const local = await setUp(t);
+	assert.equal((await local.call('GET', '/api/home', undefined, device)).status, 403);
+	// Another device that says it's this computer.
+	const pretending = { ...device, host: local.host, 'x-forwarded-host': local.host };
+	assert.equal((await local.call('GET', '/api/home', undefined, pretending)).status, 403);
 });
 
 test('serves the page and nothing else', async (t) => {
