@@ -21,6 +21,8 @@ const headers = {
 		"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'no-referrer',
+	// Looking up the name in a link, before anyone clicks it, could already tell another website something.
+	'X-DNS-Prefetch-Control': 'off',
 	'Cache-Control': 'no-store'
 };
 

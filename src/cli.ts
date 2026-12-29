@@ -54,6 +54,8 @@ try {
 		const problems = chats.agents().filter(({ problem }) => problem);
 		for (const { name, problem } of problems) console.error(plain(`${name}: ${problem}`));
 		const port = Number(process.env.FLEET_PORT || 4100);
+		if (!Number.isInteger(port) || port < 1 || port > 65535)
+			throw new AgentProblem('FLEET_PORT must be a number from 1 to 65535');
 		const server = await serve(chats, port);
 		console.log(`Open http://localhost:${port}. Press Ctrl+C to stop`);
 		for (const signal of ['SIGINT', 'SIGTERM'] as const)

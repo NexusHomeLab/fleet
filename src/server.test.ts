@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { type TestContext, test } from 'node:test';
 import { Chats } from './chats.ts';
+import { runnerFor } from './runner.ts';
 import { serve } from './server.ts';
 import { complete, folderWith, useStandIn } from './testing.ts';
 
@@ -86,6 +87,15 @@ test('a page is told when its chat is deleted', async (t) => {
 	assert.deepEqual((await following).at(-1), {});
 });
 
+test('a chat that could not be deleted stays', async (t) => {
+	const { call, chats } = await setUp(t);
+	const { id } = (await call('POST', '/api/chats', { agent: 'helper', text: 'hi' })).json;
+	t.mock.method(runnerFor({ runner: 'claude-code' }), 'forget', () => Promise.reject(Error('No')));
+	const { status, json } = await call('DELETE', `/api/chats/${id}`);
+	assert.deepEqual([status, json.message, chats.list().length], [400, 'No', 1]);
+	assert.throws(() => new Chats('/no/such/folder', '/no/such/data'), /no folder/);
+});
+
 test('refuses other websites and names', async (t) => {
 	const { call, chats } = await setUp(t);
 	const start = { agent: 'helper', text: 'hi' };
@@ -101,6 +111,7 @@ test('refuses other websites and names', async (t) => {
 	const { headers } = await call('GET', '/api/home');
 	assert.match(headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
 	assert.equal(headers['access-control-allow-origin'], undefined);
+	assert.equal(headers['x-dns-prefetch-control'], 'off');
 });
 
 test('explains what it cannot do', async (t) => {
