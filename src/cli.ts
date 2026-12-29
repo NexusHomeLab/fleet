@@ -27,6 +27,8 @@ try {
 			])
 		];
 		if (agent.skills.length) lines.push(`  skills: ${agent.skills.join(', ')}`);
+		if (agent.otherSkills.length)
+			lines.push(`  skills that are off: ${agent.otherSkills.join(', ')}`);
 		console.log(plain(lines.join('\n')));
 	} else if (command === 'run' && folder && task?.trim() && !rest.length) {
 		const { ok, text, refused, tokens } = await runAgent(readAgent(folder), task);
@@ -34,7 +36,9 @@ try {
 		if (ok) console.log(plain(text));
 		else console.error(plain(`Failed: ${text}`));
 		if (refused.length) console.error(plain(`Refused: ${refused.join(', ')}`));
-		console.error(`Tokens: ${tokens.read} read, ${tokens.written} written`);
+		console.error(
+			`Tokens: ${tokens.read} read (${tokens.cached} from the cache), ${tokens.written} written`
+		);
 		process.exitCode = ok ? 0 : 1;
 	} else {
 		console.error(usage);
