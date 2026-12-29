@@ -3,7 +3,8 @@
 A platform for running AI agents that you describe in a folder. You decide how an agent behaves, which model it uses
 and what it can reach. `fleet` comes without agents and adds nothing to your instructions.
 
-It's at an early stage: it checks a folder, runs an agent once when you ask, and keeps conversations on one computer.
+It's at an early stage: it checks a folder, runs an agent once when you ask, and lets you chat with your agents
+from your own devices.
 
 ## Describe an agent
 
@@ -45,12 +46,15 @@ node src/cli.ts serve <folder>
 An agent sends everything again for each step, so most of the tokens it reads usually come from the cache, which costs less.
 
 `serve` takes the folder that holds your agents' folders, and keeps conversations with them. Other programs on your
-computer can reach it too, but other devices and websites can't. There is no login. You can set:
+computer can reach it too, without a login, but other devices and websites can't. To use it on your phone and laptop, see
+[Run fleet on a Mac mini](docs/mac-mini.md). You can set:
 
-| Variable     | Meaning                                                                    |
-| ------------ | -------------------------------------------------------------------------- |
-| `FLEET_DATA` | Where conversations are kept, only for you. Usually `~/.local/share/fleet` |
-| `FLEET_PORT` | Usually 4100                                                               |
+| Variable     | Meaning                                                                     |
+| ------------ | --------------------------------------------------------------------------- |
+| `FLEET_DATA` | Where conversations are kept, only for you. Usually `~/.local/share/fleet`  |
+| `FLEET_PORT` | Usually 4100                                                                |
+| `FLEET_URL`  | The address for your other devices, through Tailscale                       |
+| `FLEET_USER` | The only Tailscale login that may use that address. Needed with `FLEET_URL` |
 
 A change to an agent applies from the next message. The runner's program keeps a copy of each conversation, and deleting
 one deletes both. Claude Code clears its copy after 30 days without use. Then you can still read the conversation, but

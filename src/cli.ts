@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { AgentProblem, readAgent } from './agent.ts';
 import { Chats } from './chats.ts';
 import { runAgent, runnerFor } from './runner.ts';
-import { serve } from './server.ts';
+import { type Remote, serve } from './server.ts';
 
 const usage = `Usage:
   node src/cli.ts check <folder>          Checks an agent's folder
@@ -16,6 +16,15 @@ const usage = `Usage:
  */
 const plain = (text: string) =>
 	text.replace(/(?![\n\t\u200D])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '\uFFFD');
+
+function otherDevices({ FLEET_URL: url, FLEET_USER: user }: NodeJS.ProcessEnv): Remote | undefined {
+	if (!url && !user) return;
+	if (!url || !user) throw new AgentProblem('Set both FLEET_URL and FLEET_USER, or neither');
+	const { protocol, origin } = URL.parse(url) ?? {};
+	if (protocol !== 'https:' || !origin || ![origin, `${origin}/`].includes(url.toLowerCase()))
+		throw new AgentProblem('FLEET_URL must look like https://my-server.example.ts.net');
+	return { origin, user: user.toLowerCase() };
+}
 
 const [command, folder, task, ...rest] = process.argv.slice(2);
 
@@ -56,8 +65,10 @@ try {
 		const port = Number(process.env.FLEET_PORT || 4100);
 		if (!Number.isInteger(port) || port < 1 || port > 65535)
 			throw new AgentProblem('FLEET_PORT must be a number from 1 to 65535');
-		const server = await serve(chats, port);
+		const remote = otherDevices(process.env);
+		const server = await serve(chats, port, remote);
 		console.log(`Open http://localhost:${port}. Press Ctrl+C to stop`);
+		if (remote) console.log(`On the other devices of ${remote.user}: ${remote.origin}`);
 		for (const signal of ['SIGINT', 'SIGTERM'] as const)
 			process.once(signal, async () => {
 				await chats.stopAll();

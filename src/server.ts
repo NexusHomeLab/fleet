@@ -6,9 +6,15 @@ import { AgentProblem } from './agent.ts';
 import { type Chat, ChatProblem, type Chats } from './chats.ts';
 
 /*
- * Serves chats to a page on this computer. There is no login, so it's never reachable from other devices, and it
- * refuses requests that another website could cause: that site could otherwise use the agents, and their tools.
+ * Serves chats to a page. Only this computer can reach it, and it refuses requests that another website could cause:
+ * that site could otherwise use the agents, and their tools. Other devices come through Tailscale, which says who it is.
  */
+
+/** Where one person's other devices find the page, and that person's Tailscale login. */
+export interface Remote {
+	origin: string;
+	user: string;
+}
 
 /** The page's files, and no others. */
 const files: Record<string, string> = {
@@ -16,13 +22,17 @@ const files: Record<string, string> = {
 	'/app.js': 'app.js',
 	'/markdown.js': 'markdown.js',
 	'/style.css': 'style.css',
-	'/icon.svg': 'icon.svg'
+	'/icon.svg': 'icon.svg',
+	'/icon.png': 'icon.png',
+	'/app.webmanifest': 'app.webmanifest'
 };
 const types: Record<string, string> = {
 	html: 'text/html; charset=utf-8',
 	js: 'text/javascript',
 	css: 'text/css',
-	svg: 'image/svg+xml'
+	svg: 'image/svg+xml',
+	png: 'image/png',
+	webmanifest: 'application/manifest+json'
 };
 
 class Refused extends Error {
@@ -35,7 +45,7 @@ class Refused extends Error {
 
 const headers = {
 	'Content-Security-Policy':
-		"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+		"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 	'X-Content-Type-Options': 'nosniff',
 	'Referrer-Policy': 'no-referrer',
 	// Looking up the name in a link, before anyone clicks it, could already tell another website something.
@@ -43,11 +53,11 @@ const headers = {
 	'Cache-Control': 'no-store'
 };
 
-export async function serve(chats: Chats, port: number): Promise<Server> {
+export async function serve(chats: Chats, port: number, remote?: Remote): Promise<Server> {
 	const server = createServer(async (request, response) => {
 		for (const [name, value] of Object.entries(headers)) response.setHeader(name, value);
 		try {
-			check(request, (server.address() as AddressInfo).port);
+			check(request, (server.address() as AddressInfo).port, remote);
 			await answer(chats, request, response);
 		} catch (problem) {
 			const known = problem instanceof ChatProblem || problem instanceof AgentProblem;
@@ -67,13 +77,20 @@ export async function serve(chats: Chats, port: number): Promise<Server> {
 	return server;
 }
 
-function check({ method, headers }: IncomingMessage, port: number) {
+function check({ method, headers }: IncomingMessage, port: number, remote?: Remote) {
+	// Tailscale always adds this. The host alone isn't enough: another device could send this computer's.
+	const forwarded = headers['x-forwarded-host'] !== undefined;
+	const origins = forwarded
+		? [remote?.origin]
+		: [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 	// Another website can point a name of its own at this computer.
-	const hosts = [`localhost:${port}`, `127.0.0.1:${port}`];
-	if (!hosts.includes(headers.host ?? '')) throw new Refused(403, 'This address is not allowed');
+	const origin = origins.find((own) => own && new URL(own).host === headers.host);
+	if (!origin) throw new Refused(403, 'This address is not allowed');
+	// Tailscale removes this header from what a device sends, and adds its own.
+	if (forwarded && `${headers['tailscale-user-login']}`.toLowerCase() !== remote?.user)
+		throw new Refused(403, 'This login is not allowed');
 	if (method === 'GET') return;
-	if (headers.origin !== `http://${headers.host}`)
-		throw new Refused(403, 'Only the page itself can do this');
+	if (headers.origin !== origin) throw new Refused(403, 'Only the page itself can do this');
 	if (headers['content-type'] !== 'application/json') throw new Refused(415, 'Send JSON');
 }
 
