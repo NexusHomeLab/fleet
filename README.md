@@ -60,4 +60,5 @@ A runner is one function: see `src/runner.ts`. Others can be added there for oth
 - Give each agent its own key with as few rights as possible, so a mistake here can't do more than the key allows.
 
 After changing a runner or updating its program, check the limits with the real one: ask an agent for a tool and a skill
-that it doesn't list. Both should be refused.
+that it doesn't list. Neither should work. For `claude-code`, also ask which skills it was told about, and try to load
+those of Claude Code itself, such as `code-review`.

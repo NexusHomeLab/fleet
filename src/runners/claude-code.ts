@@ -65,8 +65,10 @@ function argumentsFor(agent: Agent, work: string): string[] {
 			disableAllHooks: true,
 			// A skill's text could otherwise run commands.
 			disableSkillShellExecution: true,
-			// The agent can't use Claude Code's own skills, but would read about them in every request.
-			disableBundledSkills: true
+			// Allowing only the agent's skills isn't enough: some of Claude Code's own load without being allowed.
+			disableBundledSkills: true,
+			// This one isn't covered by the setting above.
+			skillOverrides: { 'plugin-authoring': 'off' }
 		})}`,
 		...(agent.skills.length ? [`--plugin-dir=${join(work, 'skills')}`] : [])
 	];

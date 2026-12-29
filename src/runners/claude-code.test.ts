@@ -57,7 +57,7 @@ test('starts Claude Code with only what the agent may use', async (t) => {
 		'--allowedTools=mcp__my-app__read_it,Skill(agent:do-it)',
 		'--permission-mode=dontAsk',
 		'--permission-prompts=none',
-		'--settings={"disableAllHooks":true,"disableSkillShellExecution":true,"disableBundledSkills":true}'
+		'--settings={"disableAllHooks":true,"disableSkillShellExecution":true,"disableBundledSkills":true,"skillOverrides":{"plugin-authoring":"off"}}'
 	])
 		assert.ok(args.includes(expected), expected);
 	assert.ok(args.some((arg: string) => /^--system-prompt-file=.*instructions\.md$/.test(arg)));
