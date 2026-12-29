@@ -35,7 +35,10 @@ try {
 		// Only the answer goes to standard output, so another program can use it.
 		if (ok) console.log(plain(text));
 		else console.error(plain(`Failed: ${text}`));
-		if (refused.length) console.error(plain(`Refused: ${refused.join(', ')}`));
+		if (refused.length)
+			console.error(
+				plain(`Refused: ${refused.map(({ app, name }) => `${app} ${name}`).join(', ')}`)
+			);
 		console.error(
 			`Tokens: ${tokens.read} read (${tokens.cached} from the cache), ${tokens.written} written`
 		);

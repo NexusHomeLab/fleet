@@ -48,7 +48,7 @@ An agent sends everything again for each step, so most of the tokens it reads us
 | ------------- | ------------------------------------------------------------------ |
 | `claude-code` | [Claude Code](https://code.claude.com), logged in on this computer |
 
-A runner is one function: see `src/runner.ts`. Others can be added there for other programs and model providers.
+A runner is two functions, to run an agent and to forget a conversation: see `src/runner.ts`. Others can be added there for other programs and model providers.
 
 ## What protects you, and what doesn't
 
