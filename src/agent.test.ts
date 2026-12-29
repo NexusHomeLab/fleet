@@ -13,8 +13,14 @@ test('reads a complete folder', (t) => {
 		model: 'some-model',
 		minutes: 1,
 		tools: { 'my-app': { url: 'http://localhost:1/mcp', key: 'MY_APP_KEY', allow: ['read_it'] } },
-		skills: ['do-it']
+		skills: ['do-it'],
+		otherSkills: []
 	});
+});
+
+test('a skill is off until agent.yaml lists it', (t) => {
+	const agent = readAgent(folderWith(t, { ...complete, ...change('skills: [do-it]', '') }));
+	assert.deepEqual([agent.skills, agent.otherSkills], [[], ['do-it']]);
 });
 
 test('tools, keys and skills are optional', (t) => {
@@ -37,7 +43,7 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['an unknown setting', { 'agent.yaml': `${settings}schedule: daily` }, /schedule.*support/],
 	['an unknown limit', change('minutes: 1', 'minutes: 1, cost: 2'), /limits has cost/],
 	['an unknown tool setting', change('key:', 'token:'), /tools.my-app has token/],
-	['a setting written twice', { 'agent.yaml': `${settings}model: other` }, /DUPLICATE_KEY, line 7/],
+	['a setting written twice', { 'agent.yaml': `${settings}model: other` }, /DUPLICATE_KEY, line 8/],
 	['a broken file', { 'agent.yaml': 'a: |pasted' }, /^agent.yaml [^|]+, line 1\)$/],
 	['a broken reference', { 'agent.yaml': 'a: *pasted' }, /^agent.yaml is not valid YAML$/],
 	['no settings', { 'agent.yaml': '' }, /must have settings/],
@@ -56,6 +62,8 @@ const problems: [string, Record<string, string>, RegExp][] = [
 	['a pattern of tools', change('[read_it]', "['*']"), /must list names/],
 	['a tool with extra rules', change('[read_it]', "['read_it,Bash']"), /must list names/],
 	['a name of an app that could be read as two', change('my-app', 'my__app'), /lower case/],
+	['a skill that is not in the folder', change('[do-it]', '[do-it, review]'), /names of folders/],
+	['skills that are not a list', change('[do-it]', 'do-it'), /must be a list/],
 	['empty instructions', { 'instructions.md': ' \n' }, /instructions.md is empty/],
 	['an unknown file', { 'hooks/hooks.json': '{}' }, /the folder has hooks/],
 	['an extra file in a skill', { 'skills/do-it/run.sh': '' }, /skills\/do-it has run.sh/],

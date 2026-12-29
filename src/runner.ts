@@ -7,7 +7,8 @@ export interface Result {
 	text: string;
 	/** Tools it tried to use, but wasn't allowed to. */
 	refused: string[];
-	tokens: { read: number; written: number };
+	/** `cached` is the part of `read` that the provider still had, which costs less. */
+	tokens: { read: number; cached: number; written: number };
 }
 
 /**

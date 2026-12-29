@@ -57,7 +57,7 @@ test('starts Claude Code with only what the agent may use', async (t) => {
 		'--allowedTools=mcp__my-app__read_it,Skill(agent:do-it)',
 		'--permission-mode=dontAsk',
 		'--permission-prompts=none',
-		'--settings={"disableAllHooks":true,"disableSkillShellExecution":true}'
+		'--settings={"disableAllHooks":true,"disableSkillShellExecution":true,"disableBundledSkills":true}'
 	])
 		assert.ok(args.includes(expected), expected);
 	assert.ok(args.some((arg: string) => /^--system-prompt-file=.*instructions\.md$/.test(arg)));
@@ -88,7 +88,7 @@ test('a task is never a command of Claude Code', async (t) => {
 test('reports refusals and tokens', async (t) => {
 	const { refused, tokens } = await run(t, 'hi');
 	assert.deepEqual(refused, ['mcp__my-app__write_it', 'Skill x']);
-	assert.deepEqual(tokens, { read: 111, written: 5 });
+	assert.deepEqual(tokens, { read: 111, cached: 10, written: 5 });
 });
 
 for (const [task, message] of [

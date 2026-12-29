@@ -15,6 +15,12 @@ test('check shows what an agent may use, without private parts of an address', (
 	assert.doesNotMatch(stdout, /private/);
 });
 
+test('check shows which skills are on and off', (t) => {
+	const other = complete['skills/do-it/SKILL.md'].replace('do-it', 'other');
+	const { stdout } = cli('check', folderWith(t, { ...complete, 'skills/other/SKILL.md': other }));
+	assert.match(stdout, /skills: do-it\n  skills that are off: other\n/);
+});
+
 test('a problem is explained without control characters, and fails', (t) => {
 	const { status, stderr } = cli('check', folderWith(t, { ...complete, 'a\x1b[2J\u202Eb': '' }));
 	assert.equal(status, 1);

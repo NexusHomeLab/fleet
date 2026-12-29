@@ -61,8 +61,13 @@ function argumentsFor(agent: Agent, work: string): string[] {
 		`--allowedTools=${allowed.join(',')}`,
 		'--permission-mode=dontAsk',
 		'--permission-prompts=none',
-		// A skill's text could otherwise run commands.
-		`--settings=${JSON.stringify({ disableAllHooks: true, disableSkillShellExecution: true })}`,
+		`--settings=${JSON.stringify({
+			disableAllHooks: true,
+			// A skill's text could otherwise run commands.
+			disableSkillShellExecution: true,
+			// The agent can't use Claude Code's own skills, but would read about them in every request.
+			disableBundledSkills: true
+		})}`,
 		...(agent.skills.length ? [`--plugin-dir=${join(work, 'skills')}`] : [])
 	];
 }
@@ -103,7 +108,7 @@ async function run(
 	});
 	const failed = (text: string): Result => ({
 		...{ ok: false, text, refused: [] },
-		tokens: { read: 0, written: 0 }
+		tokens: { read: 0, cached: 0, written: 0 }
 	});
 	let problem: string | undefined;
 	let errors = '';
@@ -169,6 +174,7 @@ function resultOf({ is_error, result, permission_denials = [], usage = {} }: Mes
 				count('input_tokens') +
 				count('cache_read_input_tokens') +
 				count('cache_creation_input_tokens'),
+			cached: count('cache_read_input_tokens'),
 			written: count('output_tokens')
 		}
 	};

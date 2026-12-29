@@ -25,6 +25,7 @@ Keep your agents outside this repo, in a private place of your own. Each one is 
 | `tools.<name>.url`   | The address of an app's [MCP](https://modelcontextprotocol.io) server. With a key it needs `https`, except on this computer |
 | `tools.<name>.key`   | Optional: the name of the environment variable that holds the app's key, never the key                                      |
 | `tools.<name>.allow` | The app's tools that the agent may use. All others are refused                                                              |
+| `skills`             | Optional: the names of the skills it has, such as `[plan-a-trip]`. Without it, the agent has none                           |
 
 Anything else in the folder or the file is an error, so a setting never looks active when it isn't. Files that start
 with a dot are skipped.
@@ -39,6 +40,7 @@ node src/cli.ts run <folder> "<task>"
 ```
 
 `run` prints the answer to standard output. What was refused, the tokens used and any problem go to standard error.
+An agent sends everything again for each step, so most of the tokens it reads usually come from the cache, which costs less.
 
 ## Runners
 

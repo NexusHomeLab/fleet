@@ -17,8 +17,10 @@ export interface Agent {
 	model: string;
 	minutes: number;
 	tools: Record<string, Tool>;
-	/** The names of its skills. Each is a folder in skills/. */
+	/** The names of the skills it has. Each is a folder in skills/. */
 	skills: string[];
+	/** The skills in its folder that agent.yaml doesn't list. */
+	otherSkills: string[];
 }
 
 /** Something the person who wrote the agent can fix. */
@@ -32,20 +34,27 @@ export function readAgent(folder: string): Agent {
 	if (!read(folder, 'instructions.md').trim()) throw new AgentProblem('instructions.md is empty');
 
 	const file = 'agent.yaml';
-	const sent = fields(yaml(read(folder, file), file), file, ['runner', 'model', 'limits', 'tools']);
+	const known = ['runner', 'model', 'limits', 'tools', 'skills'];
+	const sent = fields(yaml(read(folder, file), file), file, known);
 	const limits = fields(sent.limits, 'limits', ['minutes']);
 	const minutes = limits.minutes;
 	if (typeof minutes !== 'number' || !(minutes > 0 && minutes <= 1440))
 		throw new AgentProblem('limits.minutes must be a number above 0, up to 1440');
 
 	const tools = Object.entries(fields(sent.tools ?? {}, 'tools'));
+	const inFolder = readSkills(folder);
+	const skills = sent.skills ?? [];
+	if (!Array.isArray(skills)) throw new AgentProblem('skills must be a list of names');
+	if (!skills.every((skill) => inFolder.includes(skill)))
+		throw new AgentProblem('skills can only list the names of folders in skills/');
 	return {
 		folder,
 		runner: word(sent.runner, 'runner'),
 		model: word(sent.model, 'model'),
 		minutes,
 		tools: Object.fromEntries(tools.map(([id, tool]) => [id, readTool(id, tool)])),
-		skills: readSkills(folder)
+		skills: inFolder.filter((skill) => skills.includes(skill)),
+		otherSkills: inFolder.filter((skill) => !skills.includes(skill))
 	};
 }
 
