@@ -59,13 +59,8 @@ export function runnerFor({ runner }: Pick<Agent, 'runner'>): Runner {
 	return runners[runner];
 }
 
-export function runAgent(
-	agent: Agent,
-	task: string,
-	{ stop, ...options }: { stop?: AbortSignal; conversation?: Conversation } = {},
-	env = process.env
-): Promise<Result> {
-	const runner = runnerFor(agent);
+/** The value of each tool's key. They're in the environment, so they aren't in the agent's folder. */
+export function keysFor(agent: Agent, env: NodeJS.ProcessEnv): Record<string, string> {
 	const keys: Record<string, string> = {};
 	for (const [id, { key }] of Object.entries(agent.tools)) {
 		if (!key) continue;
@@ -73,6 +68,17 @@ export function runAgent(
 		if (!value) throw new AgentProblem(`${id} needs a key: set ${key} in the environment`);
 		keys[id] = value;
 	}
+	return keys;
+}
+
+export function runAgent(
+	agent: Agent,
+	task: string,
+	{ stop, ...options }: { stop?: AbortSignal; conversation?: Conversation } = {},
+	env = process.env
+): Promise<Result> {
+	const runner = runnerFor(agent);
+	const keys = keysFor(agent, env);
 	const limit = AbortSignal.timeout(agent.minutes * 60_000);
 	const signal = stop ? AbortSignal.any([stop, limit]) : limit;
 	return runner.run(agent, task, { ...options, keys, signal });

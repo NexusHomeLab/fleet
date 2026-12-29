@@ -19,6 +19,7 @@ Keep your agents outside this repo, in a private place of your own. Each one is 
 
 | Setting              | Meaning                                                                                                                     |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `description`        | Optional: what it's for, to show when you choose an agent. The agent doesn't see it                                         |
 | `runner`             | The program that runs it. See below                                                                                         |
 | `model`              | A model that the runner knows                                                                                               |
 | `limits.minutes`     | It's stopped after this long. At most 1440, which is a day                                                                  |

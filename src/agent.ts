@@ -13,6 +13,8 @@ export interface Tool {
 /** What an agent's folder says. README.md describes the files. */
 export interface Agent {
 	folder: string;
+	/** For the person who chooses an agent. The agent doesn't see it. */
+	description?: string;
 	runner: string;
 	model: string;
 	minutes: number;
@@ -34,7 +36,7 @@ export function readAgent(folder: string): Agent {
 	if (!read(folder, 'instructions.md').trim()) throw new AgentProblem('instructions.md is empty');
 
 	const file = 'agent.yaml';
-	const known = ['runner', 'model', 'limits', 'tools', 'skills'];
+	const known = ['description', 'runner', 'model', 'limits', 'tools', 'skills'];
 	const sent = fields(yaml(read(folder, file), file), file, known);
 	const limits = fields(sent.limits, 'limits', ['minutes']);
 	const minutes = limits.minutes;
@@ -47,8 +49,10 @@ export function readAgent(folder: string): Agent {
 	if (!Array.isArray(skills)) throw new AgentProblem('skills must be a list of names');
 	if (!skills.every((skill) => inFolder.includes(skill)))
 		throw new AgentProblem('skills can only list the names of folders in skills/');
+	const { description } = sent;
 	return {
 		folder,
+		...(description !== undefined && { description: text(description, 'description') }),
 		runner: word(sent.runner, 'runner'),
 		model: word(sent.model, 'model'),
 		minutes,
