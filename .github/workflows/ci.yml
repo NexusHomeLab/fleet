@@ -1,6 +1,6 @@
 name: ci
 
-# Formatting, types and tests.
+# Formatting, types, tests and the container image.
 on:
   pull_request:
   push:
@@ -28,3 +28,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      - run: ./scripts/check-image.sh

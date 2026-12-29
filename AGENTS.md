@@ -13,11 +13,12 @@ This repo is public and holds only the platform.
 
 Node 26 is required (`.nvmrc`).
 
-| Command          | Does                                               |
-| ---------------- | -------------------------------------------------- |
-| `npm ci`         | Install                                            |
-| `npm run verify` | Formatting, types and tests. Must pass before a PR |
-| `npm run format` | Format everything                                  |
+| Command                  | Does                                                                   |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `npm ci`                 | Install                                                                |
+| `npm run verify`         | Formatting, types and tests. Must pass before a PR                     |
+| `npm run format`         | Format everything                                                      |
+| `scripts/check-image.sh` | Build the container image and try it. Needs Docker, and port 4100 free |
 
 Node runs the TypeScript in `src/` directly, so there's no build step. Tests sit next to the code as `name.test.ts`.
 
@@ -30,6 +31,8 @@ Node runs the TypeScript in `src/` directly, so there's no build step. Tests sit
 - **A setting that isn't enforced is an error,** never ignored. Add it to the format when the code enforces it.
 - **Anything about one AI provider stays in its runner.**
 - **Few dependencies.** Explain any new package in the PR.
+- **No runner's program in the published image.** Their licences may not allow it. `compose.yaml` adds it.
+- **Only the owner releases.** Never push a tag. The README says what a version number means.
 
 ## Don't touch
 
