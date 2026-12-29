@@ -1,6 +1,14 @@
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	cpSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -57,12 +65,17 @@ export const claudeCode: Runner = {
 
 	forget: (folder) =>
 		new Promise((done, failed) => {
-			const args = ['purge', realpathSync(folder), '--yes'];
-			execFile('claude', args, { env: environment({}) }, (error, output, errors) => {
-				// It fails when there is nothing to delete.
-				if (!error || /No Claude Code project data/.test(output + errors)) done();
-				else failed(new Error(`Claude Code kept its copy: ${(errors || error.message).trim()}`));
-			});
+			const args = ['purge', existsSync(folder) ? realpathSync(folder) : folder, '--yes'];
+			execFile(
+				'claude',
+				args,
+				{ env: environment({}), timeout: 30_000 },
+				(error, output, errors) => {
+					// It fails when there is nothing to delete.
+					if (!error || /No Claude Code project data/.test(output + errors)) done();
+					else failed(new Error(`Claude Code kept its copy: ${(errors || error.message).trim()}`));
+				}
+			);
 		})
 };
 
@@ -195,7 +208,7 @@ async function run(
 			problem ??= missing(agent, message);
 			// Without its tools, the agent would answer anyway.
 			if (problem) child.kill('SIGKILL');
-			else if (conversation) session = message.session_id;
+			else if (conversation) session = message.session_id ?? session;
 		}
 		if (message && conversation)
 			for (const progress of progressOf(message)) conversation.onProgress(progress);
