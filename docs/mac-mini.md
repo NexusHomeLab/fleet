@@ -87,15 +87,17 @@ notifications yet.
 
 In `~/fleet` on the mini:
 
-| To                      | Do this                                                                                                                                                   |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Change an agent         | Edit its folder. It applies from the next message                                                                                                         |
-| Change a key or setting | Edit `.env`, then `docker compose up -d --wait`                                                                                                           |
-| See what went wrong     | `docker compose logs --tail 50`                                                                                                                           |
-| Upgrade fleet           | Read the [release notes](https://github.com/NexusHomeLab/fleet/releases), then `docker compose build --pull && docker compose up -d --wait`               |
-| Upgrade Claude Code     | Change its version in `compose.yaml`, then `docker compose up -d --build --wait`. Then [check the limits](../README.md#what-protects-you-and-what-doesnt) |
-| Stop it                 | `docker compose down`. With `-v`, this also deletes all conversations                                                                                     |
-| Stop sharing it         | `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https=8443 off`                                                                             |
+| To                      | Do this                                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Change an agent         | Edit its folder. It applies from the next message                                                                                                                          |
+| Change a key or setting | Edit `.env`, then `docker compose up -d --wait`                                                                                                                            |
+| See what went wrong     | `docker compose logs --tail 50`                                                                                                                                            |
+| Upgrade fleet           | Read the [release notes](https://github.com/NexusHomeLab/fleet/releases), then `docker compose build --pull && docker compose up -d --wait --force-recreate`               |
+| Upgrade Claude Code     | Change its version in `compose.yaml`, then `docker compose up -d --build --wait --force-recreate`. Then [check the limits](../README.md#what-protects-you-and-what-doesnt) |
+| Stop it                 | `docker compose down`. With `-v`, this also deletes all conversations                                                                                                      |
+| Stop sharing it         | `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --https=8443 off`                                                                                              |
+
+Without `--force-recreate`, Compose sometimes leaves the old version running after an upgrade.
 
 To choose when to upgrade, put a version instead of `latest` in `compose.yaml`, such as `fleet:0.1.0`. That's also how you
 go back to an older one.
