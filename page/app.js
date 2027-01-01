@@ -10,7 +10,6 @@ const el = (tag, props = {}, ...children) => {
 
 /** What's open: a chat, or a new one with an agent. */
 let open = {};
-let agents = [];
 let messages = [];
 let events;
 
@@ -41,36 +40,46 @@ const attempt =
 const flagOf = (name) => `flag flag${[...name].reduce((sum, c) => sum + c.codePointAt(0), 0) % 8}`;
 const flag = (name) => el('span', { className: flagOf(name), ariaHidden: 'true' });
 
-function when(at) {
+function dayOf(at) {
 	const date = new Date(at);
-	const today = date.toDateString() === new Date().toDateString();
-	return date.toLocaleString(
-		[],
-		today ? { timeStyle: 'short' } : { day: 'numeric', month: 'short' }
-	);
+	const now = new Date();
+	const yesterday = new Date();
+	yesterday.setDate(now.getDate() - 1);
+	if (date.toDateString() === now.toDateString()) return 'Today';
+	if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+	const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric';
+	return date.toLocaleDateString([], { day: 'numeric', month: 'short', year });
 }
 
 async function showHome() {
 	const home = await call('GET', '/api/home');
-	agents = home.agents;
 	$('agents').replaceChildren(
-		...agents.map(({ name, description, problem }) => {
+		...home.agents.map(({ name, description, problem }) => {
 			const about = el('small', {}, problem ?? description ?? '');
 			const text = el('span', {}, el('strong', {}, name), about);
 			const row = problem
 				? el('div', { className: 'row broken' }, flag(name), text)
 				: el('a', { className: 'row', href: `#new/${encodeURIComponent(name)}` }, flag(name), text);
-			if (!problem && open.agent === name && !open.id) row.ariaCurrent = 'page';
 			return el('li', {}, row);
 		})
 	);
-	const rows = home.chats.map(({ id, agent, title, at, working }) => {
-		const about = el('small', {}, `${agent}, ${working ? 'answering now' : when(at)}`);
-		const row = el('a', { className: 'row', href: `#chat/${id}` }, el('span', {}, title, about));
-		if (open.id === id) row.ariaCurrent = 'page';
-		return el('li', {}, row);
-	});
-	$('chats').replaceChildren(...(rows.length ? rows : [el('li', {}, el('small', {}, 'None yet'))]));
+	// The newest comes first, so each day is one group.
+	const days = Map.groupBy(home.chats, ({ at }) => dayOf(at));
+	const groups = [...days].flatMap(([day, chats]) => [
+		el('h2', {}, day),
+		el('ul', {}, ...chats.map(rowOf))
+	]);
+	$('chats').replaceChildren(
+		...(groups.length ? groups : [el('small', {}, 'Your conversations will be here.')])
+	);
+}
+
+function rowOf({ id, agent, title, working }) {
+	const about = el('small', {}, working ? `${agent}, answering now` : agent);
+	const text = el('span', {}, el('span', { className: 'name' }, title), about);
+	const row = el('a', { className: 'row', href: `#chat/${id}`, title }, flag(agent), text);
+	if (open.id === id) row.ariaCurrent = 'page';
+	return el('li', {}, row);
 }
 
 const element = (node) => {
@@ -158,6 +167,8 @@ function showHeader(agent, title) {
 	$('agent').textContent = agent;
 	$('title').textContent = title;
 	$('flag').className = flagOf(agent);
+	$('again').href = `#new/${encodeURIComponent(agent)}`;
+	$('again').ariaLabel = `New chat with ${agent}`;
 	$('text').placeholder = `Message ${agent}`;
 	$('text').ariaLabel = `Message ${agent}`;
 	document.title = `${title || agent} – fleet`;
@@ -168,12 +179,13 @@ const show = attempt(async () => {
 	const [kind, value = ''] = location.hash.slice(1).split('/');
 	open =
 		kind === 'chat' ? { id: value } : kind === 'new' ? { agent: decodeURIComponent(value) } : {};
+	const choosing = kind === 'new' && !value;
 	messages = [];
 	$('messages').replaceChildren();
 	$('status').textContent = '';
 	document.title = 'fleet';
-	document.body.className = kind === 'chat' || kind === 'new' ? 'open' : '';
-	$('delete').hidden = !open.id;
+	document.body.className = choosing ? 'choosing' : open.id || open.agent ? 'open' : '';
+	$('delete').hidden = $('again').hidden = !open.id;
 	if (open.id) follow(open.id);
 	else if (open.agent) {
 		showHeader(open.agent, 'New conversation');
