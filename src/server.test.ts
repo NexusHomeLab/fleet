@@ -156,8 +156,10 @@ test('serves the page and nothing else', async (t) => {
 	for (const [, address] of page.matchAll(/(?:src|href)="(\/[^"]+)"/g))
 		assert.equal((await fetch(`http://${host}${address}`)).status, 200, address);
 	// From page/, where app.js loads it.
-	const script = await fetch(`http://${host}/markdown.js`);
-	assert.deepEqual([script.status, script.headers.get('content-type')], [200, 'text/javascript']);
+	for (const name of ['markdown', 'messages']) {
+		const script = await fetch(`http://${host}/${name}.js`);
+		assert.deepEqual([script.status, script.headers.get('content-type')], [200, 'text/javascript']);
+	}
 	for (const address of ['/package.json', '/../package.json', '/%2e%2e/package.json'])
 		assert.equal((await fetch(`http://${host}${address}`)).status, 404, address);
 });

@@ -1,12 +1,13 @@
 :root {
-	--page: light-dark(#e9f0f3, #0d1d28);
-	--card: light-dark(#fff, #152b39);
-	--ink: light-dark(#10303f, #e6eff3);
-	--soft: light-dark(#4b6673, #a3bac6);
-	--line: light-dark(#cbd9df, #29475a);
-	--navy: light-dark(#123a52, #2f6c8f);
+	--page: light-dark(#f4f4f4, #0c0c0c);
+	--card: light-dark(#fff, #141414);
+	--raised: light-dark(#ebebeb, #262626);
+	--ink: light-dark(#171717, #f2f2f2);
+	--soft: light-dark(#616161, #a3a3a3);
+	--line: light-dark(#dedede, #2c2c2c);
 	--bad: light-dark(#a92c1c, #ff9d8c);
-	--yellow: #f4c20d;
+	/* New York on Apple's devices. */
+	--reading: ui-serif, 'Iowan Old Style', Charter, Georgia, 'Noto Serif', serif;
 	color-scheme: light dark;
 	font:
 		16px/1.5 system-ui,
@@ -29,7 +30,7 @@ a {
 	color: inherit;
 }
 :focus-visible {
-	outline: 3px solid var(--navy);
+	outline: 2px solid var(--ink);
 	outline-offset: 2px;
 }
 small,
@@ -63,17 +64,19 @@ nav h2,
 #chats > small {
 	padding: 0 10px;
 }
-nav h1 {
-	font-size: 26px;
-	line-height: 1.2;
+nav h1,
+#choose h2 {
+	font: 600 28px/1.2 var(--reading);
 }
 nav .button {
-	margin: 16px 0;
+	justify-content: start;
+	margin: 20px 0;
 }
 nav h2 {
-	font-size: 14px;
+	font-size: 13px;
+	font-weight: 500;
 	color: var(--soft);
-	margin: 24px 0 6px;
+	margin: 24px 0 4px;
 }
 nav ul,
 #agents {
@@ -95,51 +98,57 @@ nav ul,
 	align-items: center;
 	min-height: 48px;
 	padding: 8px 10px;
-	border-radius: 10px;
+	border-radius: 12px;
 	text-decoration: none;
 	overflow-wrap: anywhere;
 }
 a.row:hover,
 .row[aria-current] {
-	background: var(--card);
+	background: var(--raised);
+}
+.row strong {
+	font-weight: 500;
 }
 .broken small {
 	color: var(--bad);
 }
 
+/* Signal flags, in greys. */
 .flag {
 	flex: none;
-	width: 34px;
-	height: 34px;
-	border-radius: 5px;
-	border: 1px solid var(--line);
-	--b: #1c5d99;
-	--r: #d23c2a;
-	--y: #f4c20d;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	--a: light-dark(#2e2e2e, #e4e4e4);
+	--b: light-dark(#c9c9c9, #4a4a4a);
+}
+.swapped {
+	--a: light-dark(#c9c9c9, #4a4a4a);
+	--b: light-dark(#2e2e2e, #e4e4e4);
 }
 .flag0 {
-	background: linear-gradient(90deg, #fff 50%, var(--b) 0);
+	background: linear-gradient(90deg, var(--a) 50%, var(--b) 0);
 }
 .flag1 {
-	background: linear-gradient(var(--y) 50%, var(--b) 0);
+	background: linear-gradient(var(--a) 50%, var(--b) 0);
 }
 .flag2 {
-	background: linear-gradient(135deg, var(--y) 50%, var(--r) 0);
+	background: linear-gradient(135deg, var(--a) 50%, var(--b) 0);
 }
 .flag3 {
-	background: linear-gradient(#fff, #fff) center / 40% 40% no-repeat var(--b);
+	background: linear-gradient(var(--a), var(--a)) center / 40% 40% no-repeat var(--b);
 }
 .flag4 {
-	background: linear-gradient(90deg, var(--r) 33%, #fff 0 67%, var(--b) 0);
+	background: linear-gradient(90deg, var(--a) 33%, var(--b) 0 67%, var(--a) 0);
 }
 .flag5 {
-	background: repeating-linear-gradient(135deg, var(--y) 0 6px, var(--r) 0 12px);
+	background: repeating-linear-gradient(135deg, var(--a) 0 5px, var(--b) 0 10px);
 }
 .flag6 {
-	background: conic-gradient(var(--r) 25%, #fff 0 50%, var(--r) 0 75%, #fff 0);
+	background: conic-gradient(var(--a) 25%, var(--b) 0 50%, var(--a) 0 75%, var(--b) 0);
 }
 .flag7 {
-	background: linear-gradient(var(--b) 25%, #fff 0 75%, var(--b) 0);
+	background: linear-gradient(var(--b) 30%, var(--a) 0 70%, var(--b) 0);
 }
 
 main {
@@ -153,14 +162,14 @@ header {
 	align-items: center;
 	gap: 12px;
 	padding: 12px 20px;
-	border-bottom: 1px solid var(--line);
 }
 header div {
 	flex: 1;
 	min-width: 0;
 }
 header h2 {
-	font-size: 17px;
+	font-size: 16px;
+	font-weight: 500;
 	line-height: 1.3;
 }
 header h2,
@@ -169,21 +178,18 @@ header h2,
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
-.back {
-	display: none;
-	font-size: 24px;
-	padding: 6px 10px 6px 0;
-	text-decoration: none;
-}
 #messages {
 	flex: 1;
 	overflow-y: auto;
 	list-style: none;
-	padding: 24px max(20px, 50% - 360px);
+	padding: 24px max(20px, 50% - 340px);
+	font: 17px/1.6 var(--reading);
 	outline-offset: -3px;
 }
+#messages > li {
+	margin-bottom: 28px;
+}
 #messages li {
-	margin-bottom: 24px;
 	overflow-wrap: anywhere;
 }
 #messages ul {
@@ -204,18 +210,31 @@ header h2,
 	max-width: 85%;
 	margin-left: auto;
 	padding: 9px 15px;
-	border-radius: 18px;
-	color: #fff;
-	background: var(--navy);
+	border-radius: 20px;
+	background: var(--raised);
 }
 #messages h3 {
-	font-size: 17px;
+	font-size: 21px;
+	line-height: 1.3;
 }
-.action,
+#messages h3:not(:first-child) {
+	margin-top: 24px;
+}
+.steps,
 .working,
 .ended {
-	font-size: 14px;
+	font:
+		14px/1.5 system-ui,
+		sans-serif;
 	color: var(--soft);
+}
+.steps summary {
+	width: fit-content;
+	padding: 4px 0;
+	cursor: pointer;
+}
+.steps p {
+	padding-left: 15px;
 }
 .failed,
 .refused,
@@ -228,9 +247,10 @@ pre,
 	overflow-x: auto;
 }
 pre {
-	padding: 12px;
-	border-radius: 8px;
-	background: var(--page);
+	padding: 14px;
+	border-radius: 12px;
+	font-size: 14px;
+	background: var(--raised);
 }
 table {
 	border-collapse: collapse;
@@ -247,14 +267,19 @@ hr {
 }
 
 #problem:not(:empty) {
-	padding: 0 max(20px, 50% - 360px) 8px;
+	padding: 0 max(20px, 50% - 340px) 8px;
 }
 form {
 	display: flex;
-	gap: 10px;
 	align-items: end;
-	padding: 12px max(20px, 50% - 360px) 16px;
-	border-top: 1px solid var(--line);
+	margin: 8px max(16px, 50% - 360px) 16px;
+	padding: 5px;
+	border: 1px solid var(--line);
+	border-radius: 28px;
+	background: var(--page);
+}
+form:focus-within {
+	border-color: var(--soft);
 }
 textarea {
 	flex: 1;
@@ -265,36 +290,56 @@ textarea {
 	resize: none;
 	font: inherit;
 	color: inherit;
-	padding: 9px 14px;
-	border: 1px solid var(--soft);
-	border-radius: 12px;
-	background: var(--card);
+	padding: 10px 16px;
+	border: 0;
+	background: none;
+}
+/* The bar around it shows the focus. */
+textarea:focus-visible {
+	outline: none;
 }
 textarea::placeholder {
 	color: var(--soft);
 }
-button,
+svg {
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
 .button {
-	font: inherit;
+	gap: 12px;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
 	min-height: 44px;
-	padding: 0 16px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 22px;
+	font: inherit;
 	color: inherit;
 	background: none;
 	text-decoration: none;
 	cursor: pointer;
 }
 .button:not([hidden]) {
-	display: grid;
-	place-items: center;
+	display: flex;
 }
-nav .button,
-#send {
-	font-weight: 600;
-	border-color: transparent;
-	color: #10303f;
-	background: var(--yellow);
+.button:hover,
+nav .button {
+	background: var(--raised);
+}
+#send,
+#stop {
+	padding: 0;
+	color: var(--card);
+	background: var(--ink);
+}
+#stop svg {
+	fill: currentColor;
 }
 #choose {
 	width: min(100%, 480px);
@@ -304,10 +349,14 @@ nav .button,
 	padding: 20px;
 }
 #choose h2 {
-	font-size: 20px;
-	padding: 0 10px 12px;
+	padding: 0 10px 16px;
 }
 
+@media (min-width: 701px) {
+	.back.button {
+		display: none;
+	}
+}
 @media (max-width: 700px) {
 	body {
 		grid-template-columns: minmax(0, 1fr);
@@ -323,14 +372,14 @@ nav .button,
 	}
 	#choose .back {
 		width: fit-content;
-		padding-left: 10px;
+		margin: 0 0 12px -4px;
 	}
-	.back {
-		display: block;
+	nav h1 {
+		padding-top: 8px;
 	}
 	header {
-		gap: 8px;
-		padding: 8px 16px;
+		gap: 4px;
+		padding: 8px;
 	}
 	header .flag {
 		display: none;

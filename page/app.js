@@ -1,13 +1,6 @@
-import { parse } from './markdown.js';
+import { el, messageOf, showFrom } from './messages.js';
 
 const $ = (id) => document.getElementById(id);
-/** An element with children. Text is always text, never HTML. */
-const el = (tag, props = {}, ...children) => {
-	const element = Object.assign(document.createElement(tag), props);
-	element.append(...children);
-	return element;
-};
-
 /** What's open: a chat, or a new one with an agent. */
 let open = {};
 let messages = [];
@@ -36,8 +29,11 @@ const attempt =
 		}
 	};
 
-/** Each agent gets a signal flag, chosen by its name. */
-const flagOf = (name) => `flag flag${[...name].reduce((sum, c) => sum + c.codePointAt(0), 0) % 8}`;
+/** Each agent gets a signal flag, chosen by its name: one of eight patterns, in two ways. */
+function flagOf(name) {
+	const sum = [...name].reduce((sum, c) => sum + c.codePointAt(0), 0);
+	return `flag flag${sum % 8}${sum % 16 < 8 ? '' : ' swapped'}`;
+}
 const flag = (name) => el('span', { className: flagOf(name), ariaHidden: 'true' });
 
 function dayOf(at) {
@@ -82,62 +78,16 @@ function rowOf({ id, agent, title, working }) {
 	return el('li', {}, row);
 }
 
-const element = (node) => {
-	if (typeof node === 'string') return node;
-	const [tag, children, address] = node;
-	const link = address ? { href: address, target: '_blank', rel: 'noreferrer' } : {};
-	const made = el(tag, link, ...children.map(element));
-	// Wide tables scroll on their own.
-	return tag === 'table' ? el('div', { className: 'wide', tabIndex: 0 }, made) : made;
-};
-
-const states = { started: 'Using', done: 'Used', failed: 'Failed:', refused: 'Refused:' };
-
-function partsOf(parts) {
-	const made = [];
-	for (const [i, part] of parts.entries()) {
-		if (part.type === 'text') made.push(...parse(part.text).map(element));
-		else {
-			const before = parts[i - 1];
-			const name = part.name.replaceAll('_', ' ');
-			// Several in a row are one line.
-			if (before?.type === 'action' && before.app === part.app && before.state === part.state)
-				made.at(-1).append(`, ${name}`);
-			else
-				made.push(
-					el(
-						'p',
-						{ className: `action ${part.state}` },
-						`${states[part.state]} ${part.app}: ${name}`
-					)
-				);
-		}
-	}
-	return made;
-}
-
-function messageOf(message) {
-	if (message.from === 'person')
-		return el(
-			'li',
-			{ className: 'person' },
-			el('span', { className: 'hidden' }, 'You: '),
-			message.text
-		);
-	const item = el('li', {}, el('span', { className: 'hidden' }, `${open.agent}: `));
-	item.append(...partsOf(message.parts));
-	if (message.state === 'working') item.append(el('p', { className: 'working' }, 'Working…'));
-	if (message.problem) item.append(el('p', { className: 'ended' }, message.problem));
-	return item;
-}
-
 function showMessages({ from, messages: changed }) {
 	const list = $('messages');
 	const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
 	const wasWorking = messages.at(-1)?.state === 'working';
 	messages.splice(from, messages.length, ...changed);
-	while (list.children.length > from) list.lastChild.remove();
-	list.append(...changed.map(messageOf));
+	showFrom(
+		list,
+		from,
+		changed.map((message) => messageOf(message, open.agent))
+	);
 	if (atEnd || from === 0) list.scrollTop = list.scrollHeight;
 	const working = messages.at(-1)?.state === 'working';
 	document.body.classList.toggle('answering', working);
