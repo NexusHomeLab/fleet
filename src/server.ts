@@ -21,6 +21,7 @@ const files: Record<string, string> = {
 	'/': 'index.html',
 	'/app.js': 'app.js',
 	'/markdown.js': 'markdown.js',
+	'/messages.js': 'messages.js',
 	'/style.css': 'style.css',
 	'/icon.svg': 'icon.svg',
 	'/icon.png': 'icon.png',

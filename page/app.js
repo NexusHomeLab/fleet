@@ -1,13 +1,6 @@
-import { parse } from './markdown.js';
+import { el, messageOf, showFrom } from './messages.js';
 
 const $ = (id) => document.getElementById(id);
-/** An element with children. Text is always text, never HTML. */
-const el = (tag, props = {}, ...children) => {
-	const element = Object.assign(document.createElement(tag), props);
-	element.append(...children);
-	return element;
-};
-
 /** What's open: a chat, or a new one with an agent. */
 let open = {};
 let messages = [];
@@ -85,86 +78,16 @@ function rowOf({ id, agent, title, working }) {
 	return el('li', {}, row);
 }
 
-const element = (node) => {
-	if (typeof node === 'string') return node;
-	const [tag, children, address] = node;
-	const link = address ? { href: address, target: '_blank', rel: 'noreferrer' } : {};
-	const made = el(tag, link, ...children.map(element));
-	// Wide tables scroll on their own.
-	return tag === 'table' ? el('div', { className: 'wide', tabIndex: 0 }, made) : made;
-};
-
-const states = { started: 'Using', done: 'Used', failed: 'Failed:', refused: 'Refused:' };
-
-function partsOf(parts) {
-	const made = [];
-	let steps = [];
-	for (const [i, part] of parts.entries()) {
-		if (part.type === 'text') made.push(...parse(part.text).map(element));
-		else {
-			steps.push(part);
-			// Several in a row are one line.
-			if (parts[i + 1]?.type === 'action') continue;
-			made.push(stepsOf(steps));
-			steps = [];
-		}
-	}
-	return made;
-}
-
-/** One line that opens. What failed or was refused shows without opening it. */
-function stepsOf(steps) {
-	const count = (state) => steps.filter((step) => step.state === state).length;
-	const about = [steps.length === 1 ? '1 step' : `${steps.length} steps`];
-	for (const state of ['failed', 'refused'])
-		if (count(state))
-			about.push(', ', el('span', { className: state }, `${count(state)} ${state}`));
-	const lines = steps.map(({ state, app, name }) =>
-		el('p', { className: state }, `${states[state]} ${app}: ${name.replaceAll('_', ' ')}`)
-	);
-	return el('details', { className: 'steps' }, el('summary', {}, ...about), ...lines);
-}
-
-function messageOf(message) {
-	if (message.from === 'person')
-		return el(
-			'li',
-			{ className: 'person' },
-			el('span', { className: 'hidden' }, 'You: '),
-			message.text
-		);
-	const item = el('li', {}, el('span', { className: 'hidden' }, `${open.agent}: `));
-	item.append(...partsOf(message.parts));
-	if (message.state === 'working') item.append(el('p', { className: 'working' }, 'Working…'));
-	if (message.problem) item.append(el('p', { className: 'ended' }, message.problem));
-	return item;
-}
-
-/** Changes only what differs, so steps stay open and in focus while an answer is written. */
-function update(old, made) {
-	const nodes = [...made.childNodes];
-	while (old.childNodes.length > nodes.length) old.lastChild.remove();
-	for (const [i, node] of nodes.entries()) {
-		const now = old.childNodes[i];
-		if (!now) old.append(node);
-		else if (now.isEqualNode(node)) continue;
-		else if (now.nodeName === node.nodeName && ['DETAILS', 'SUMMARY'].includes(node.nodeName))
-			update(now, node);
-		else now.replaceWith(node);
-	}
-}
-
 function showMessages({ from, messages: changed }) {
 	const list = $('messages');
 	const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
 	const wasWorking = messages.at(-1)?.state === 'working';
 	messages.splice(from, messages.length, ...changed);
-	const made = changed.map(messageOf);
-	while (list.children.length > from + 1) list.lastChild.remove();
-	const last = list.children[from];
-	if (last && last.className === made[0]?.className) update(last, made.shift());
-	else last?.remove();
-	list.append(...made);
+	showFrom(
+		list,
+		from,
+		changed.map((message) => messageOf(message, open.agent))
+	);
 	if (atEnd || from === 0) list.scrollTop = list.scrollHeight;
 	const working = messages.at(-1)?.state === 'working';
 	document.body.classList.toggle('answering', working);
