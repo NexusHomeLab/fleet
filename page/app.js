@@ -36,8 +36,11 @@ const attempt =
 		}
 	};
 
-/** Each agent gets a signal flag, chosen by its name. */
-const flagOf = (name) => `flag flag${[...name].reduce((sum, c) => sum + c.codePointAt(0), 0) % 8}`;
+/** Each agent gets a signal flag, chosen by its name: one of eight patterns, in two ways. */
+function flagOf(name) {
+	const sum = [...name].reduce((sum, c) => sum + c.codePointAt(0), 0);
+	return `flag flag${sum % 8}${sum % 16 < 8 ? '' : ' swapped'}`;
+}
 const flag = (name) => el('span', { className: flagOf(name), ariaHidden: 'true' });
 
 function dayOf(at) {
@@ -95,25 +98,31 @@ const states = { started: 'Using', done: 'Used', failed: 'Failed:', refused: 'Re
 
 function partsOf(parts) {
 	const made = [];
+	let steps = [];
 	for (const [i, part] of parts.entries()) {
 		if (part.type === 'text') made.push(...parse(part.text).map(element));
 		else {
-			const before = parts[i - 1];
-			const name = part.name.replaceAll('_', ' ');
+			steps.push(part);
 			// Several in a row are one line.
-			if (before?.type === 'action' && before.app === part.app && before.state === part.state)
-				made.at(-1).append(`, ${name}`);
-			else
-				made.push(
-					el(
-						'p',
-						{ className: `action ${part.state}` },
-						`${states[part.state]} ${part.app}: ${name}`
-					)
-				);
+			if (parts[i + 1]?.type === 'action') continue;
+			made.push(stepsOf(steps));
+			steps = [];
 		}
 	}
 	return made;
+}
+
+/** One line that opens. What failed or was refused shows without opening it. */
+function stepsOf(steps) {
+	const count = (state) => steps.filter((step) => step.state === state).length;
+	const about = [steps.length === 1 ? '1 step' : `${steps.length} steps`];
+	for (const state of ['failed', 'refused'])
+		if (count(state))
+			about.push(', ', el('span', { className: state }, `${count(state)} ${state}`));
+	const lines = steps.map(({ state, app, name }) =>
+		el('p', { className: state }, `${states[state]} ${app}: ${name.replaceAll('_', ' ')}`)
+	);
+	return el('details', { className: 'steps' }, el('summary', {}, ...about), ...lines);
 }
 
 function messageOf(message) {
@@ -136,8 +145,12 @@ function showMessages({ from, messages: changed }) {
 	const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
 	const wasWorking = messages.at(-1)?.state === 'working';
 	messages.splice(from, messages.length, ...changed);
+	// The answer is made again for each change. What someone opened in it stays open.
+	const stepsIn = () => [...(list.children[from]?.querySelectorAll('details') ?? [])];
+	const opened = stepsIn().map((steps) => steps.open);
 	while (list.children.length > from) list.lastChild.remove();
 	list.append(...changed.map(messageOf));
+	for (const [i, steps] of stepsIn().entries()) steps.open = opened[i] ?? false;
 	if (atEnd || from === 0) list.scrollTop = list.scrollHeight;
 	const working = messages.at(-1)?.state === 'working';
 	document.body.classList.toggle('answering', working);
