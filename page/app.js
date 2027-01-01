@@ -140,17 +140,31 @@ function messageOf(message) {
 	return item;
 }
 
+/** Changes only what differs, so steps stay open and in focus while an answer is written. */
+function update(old, made) {
+	const nodes = [...made.childNodes];
+	while (old.childNodes.length > nodes.length) old.lastChild.remove();
+	for (const [i, node] of nodes.entries()) {
+		const now = old.childNodes[i];
+		if (!now) old.append(node);
+		else if (now.isEqualNode(node)) continue;
+		else if (now.nodeName === node.nodeName && ['DETAILS', 'SUMMARY'].includes(node.nodeName))
+			update(now, node);
+		else now.replaceWith(node);
+	}
+}
+
 function showMessages({ from, messages: changed }) {
 	const list = $('messages');
 	const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
 	const wasWorking = messages.at(-1)?.state === 'working';
 	messages.splice(from, messages.length, ...changed);
-	// The answer is made again for each change. What someone opened in it stays open.
-	const stepsIn = () => [...(list.children[from]?.querySelectorAll('details') ?? [])];
-	const opened = stepsIn().map((steps) => steps.open);
-	while (list.children.length > from) list.lastChild.remove();
-	list.append(...changed.map(messageOf));
-	for (const [i, steps] of stepsIn().entries()) steps.open = opened[i] ?? false;
+	const made = changed.map(messageOf);
+	while (list.children.length > from + 1) list.lastChild.remove();
+	const last = list.children[from];
+	if (last && last.className === made[0]?.className) update(last, made.shift());
+	else last?.remove();
+	list.append(...made);
 	if (atEnd || from === 0) list.scrollTop = list.scrollHeight;
 	const working = messages.at(-1)?.state === 'working';
 	document.body.classList.toggle('answering', working);
